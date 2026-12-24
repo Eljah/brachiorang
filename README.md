@@ -27,6 +27,7 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 | Walk on a floor | W / tap WALK | gentle rhythmic head-height change |
 | Left/right foot item | Z / X | left/right index trigger |
 | Look | arrows / drag | head pose |
+| Board nearby transport | T | grip the vehicle handles |
 | Camera | V | stereo head pose |
 | Restart | R | secondary button |
 

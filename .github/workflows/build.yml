@@ -16,11 +16,20 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Install Blender
-        run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+        run: sudo apt-get update && sudo apt-get install -y blender python3-numpy xvfb libgl1-mesa-dri
       - name: Build CC0 rigs
         run: bash tools/fetch-models.sh
       - name: Maven desktop and WebXR
         run: mvn -B -Pweb clean package
+      - name: Desktop OpenGL smoke test
+        run: xvfb-run -a timeout 45 java -jar desktop/target/brachiorang-desktop-0.1.0-SNAPSHOT.jar --smoke
+      - name: WebGL smoke test
+        run: |
+          python3 -m http.server 8090 --directory web/target/site >/tmp/brachio-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          timeout 60 google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --dump-dom http://localhost:8090/ >/tmp/brachio-dom.html
+          grep 'data-game-ready="true"' /tmp/brachio-dom.html
       - uses: actions/upload-artifact@v4
         with:
           name: Desktop

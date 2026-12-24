@@ -1,5 +1,5 @@
 window.installBrachiXr = function(bridge) {
-        var gl=bridge.gl;
+        var gl=bridge.gl;document.documentElement.dataset.gameReady="true";
         var button=document.getElementById('xr'),status=document.getElementById('status'),session=null;
         if(!window.navigator.xr){status.textContent='WebXR unavailable here — flat mode ready.';return;}
         window.navigator.xr.isSessionSupported('immersive-vr').then(function(ok){

@@ -6,6 +6,8 @@ public final class DesktopLauncher {
     public static void main(String[] args) {
         Lwjgl3ApplicationConfiguration c = new Lwjgl3ApplicationConfiguration();
         c.setTitle("BrachiOrang — Life beneath the shell"); c.setWindowedMode(1280, 720); c.useVsync(true);
-        new Lwjgl3Application(new BrachiOrang(), c);
+        BrachiOrang game=new BrachiOrang();
+        if(args.length>0 && "--smoke".equals(args[0]))game.setSmokeFrames(30);
+        new Lwjgl3Application(game, c);
     }
 }

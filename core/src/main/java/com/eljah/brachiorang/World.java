@@ -89,6 +89,16 @@ public final class World {
     }
     public void release(int hand){grip[hand]=null;}
     public void releaseBoth(){release(0);release(1);}
+    /** Accessible desktop shortcut; XR users physically grip the gold holds. */
+    public boolean boardTransport(){
+        if(lost||finished)return false;
+        Hold nearest=null;float d=REACH;
+        for(Hold h:holds)if(h.moving&&body.dst(h.p)<d){nearest=h;d=body.dst(h.p);}
+        if(nearest==null){message="Wait for a vehicle at the station.";return false;}
+        for(Hold h:holds)if(h.vehicle==nearest.vehicle)grip[h.side]=h;
+        message="Attached to the "+(nearest.vehicle==1?"cablecar":nearest.vehicle==2?"monorail":"floorless lift")+". Transfer a hand to a stationary grip to exit.";
+        return true;
+    }
     /** Head-height swing detector. A synthetic cadence is used by non-VR controls. */
     public void step(float amplitude,float seconds){
         if(!grounded||lost||finished||amplitude<.035f)return;

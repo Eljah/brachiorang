@@ -14,6 +14,8 @@ public final class BrachiOrang extends ApplicationAdapter {
     private final boolean[] held=new boolean[2]; private final Vector3[] tracked={new Vector3(),new Vector3()};
     private final Matrix4 xrWorld=new Matrix4(),xrInverse=new Matrix4();
     private int width,height;
+    private int smokeFrames=-1; private boolean renderedFrame;
+    public void setSmokeFrames(int n){smokeFrames=n;}
     @Override public void create(){
         scene=new Scene(world);cam=new PerspectiveCamera(67, Gdx.graphics.getWidth(),Gdx.graphics.getHeight());cam.near=.06f;cam.far=350;
         ui=new SpriteBatch();font=new BitmapFont();shapes=new ShapeRenderer();resize(Gdx.graphics.getWidth(),Gdx.graphics.getHeight());
@@ -30,12 +32,12 @@ public final class BrachiOrang extends ApplicationAdapter {
     }
     public void setXr(boolean enabled){xr=enabled;gaitOrigin=Float.NaN;held[0]=held[1]=false;scene.handKnown[0]=scene.handKnown[1]=false;}
     public boolean isXr(){return xr;}
-    public boolean isReady(){return scene!=null;}
+    public boolean isReady(){return renderedFrame;}
     private void action(int i){switch(i){case 0:world.swing(0);break;case 1:world.swing(1);break;case 2:world.releaseBoth();break;case 3:world.step(.18f,.1f);break;case 4:world.foot(0);break;case 5:world.foot(1);break;default:break;}}
     private boolean key(int key){return Gdx.input.isKeyJustPressed(key);}
     private void input(float dt){
         if(key(Input.Keys.Q))action(0);if(key(Input.Keys.E))action(1);if(key(Input.Keys.SPACE))action(2);
-        if(key(Input.Keys.Z))action(4);if(key(Input.Keys.X))action(5);if(key(Input.Keys.R))world.respawn();if(key(Input.Keys.V))third=!third;
+        if(key(Input.Keys.T))world.boardTransport();if(key(Input.Keys.Z))action(4);if(key(Input.Keys.X))action(5);if(key(Input.Keys.R))world.respawn();if(key(Input.Keys.V))third=!third;
         if(Gdx.input.isKeyPressed(Input.Keys.LEFT))yaw-=dt*1.6f;if(Gdx.input.isKeyPressed(Input.Keys.RIGHT))yaw+=dt*1.6f;
         if(Gdx.input.isKeyPressed(Input.Keys.UP))pitch=Math.min(1.4f,pitch+dt);if(Gdx.input.isKeyPressed(Input.Keys.DOWN))pitch=Math.max(-1.4f,pitch-dt);
         world.facing.set(MathUtils.cos(yaw),0,MathUtils.sin(yaw));
@@ -50,7 +52,8 @@ public final class BrachiOrang extends ApplicationAdapter {
         cam.position.set(world.body).add(0,.58f,0);
         if(third)cam.position.mulAdd(world.facing,-3.1f).add(0,.62f,-.95f);
         cam.direction.set(gaze);cam.up.set(Vector3.Y);cam.update();
-        scene.draw(cam);hud();
+        scene.draw(cam);hud();renderedFrame=true;
+        if(smokeFrames>0 && --smokeFrames==0)Gdx.app.exit();
     }
     /** XR frame: reference pose in metres, heading converted from WebXR -Z to world +X. */
     public void xrUpdate(float dt,float hx,float hy,float hz,float dx,float dy,float dz){
@@ -93,7 +96,7 @@ public final class BrachiOrang extends ApplicationAdapter {
         shapes.end();ui.setProjectionMatrix(ortho);ui.setTransformMatrix(new Matrix4().idt());ui.begin();
         font.setColor(Color.valueOf("E3B77A"));font.getData().setScale(1.45f);font.draw(ui,"BRACHIORANG  /  "+headline(),18,height-15);
         font.getData().setScale(1);font.setColor(Color.WHITE);font.draw(ui,goal(),18,height-48);font.draw(ui,world.message,18,height-69);
-        font.draw(ui,"Position "+((int)(world.body.x*10)/10f)+" m  |  "+(world.grounded?"FLOOR":world.grip[0]!=null||world.grip[1]!=null?"HANGING":"FALLING")+"  |  Arrows: look • V: camera • R: restart",18,height-91);
+        font.draw(ui,"Position "+((int)(world.body.x*10)/10f)+" m  |  "+(world.grounded?"FLOOR":world.grip[0]!=null||world.grip[1]!=null?"HANGING":"FALLING")+"  |  Arrows: look | V: camera | T: board | R: restart",18,height-91);
         String[] labels={"Q  LEFT HAND","E  RIGHT HAND","SPACE  RELEASE","W  WALK","Z  LEFT FOOT","X  RIGHT FOOT"};
         font.getData().setScale(width<750?.76f:1f);for(int i=0;i<labels.length;i++){font.setColor(i==0&&world.grip[0]!=null||i==1&&world.grip[1]!=null||i==4&&world.cargo[0]||i==5&&world.cargo[1]?Color.valueOf("72E1CB"):Color.WHITE);font.draw(ui,labels[i],i*width/6f+10,height*.065f);}
         font.getData().setScale(1);ui.end();
