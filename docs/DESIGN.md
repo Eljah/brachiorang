@@ -28,7 +28,7 @@ not yet been tested on Quest hardware. Stop if uncomfortable.
 - Hand interaction/collision and precise transfer around corners.
 - More continuous missions: actual bottle feeding/rocking timer, cloth lines,
   stove temperature, paper bills and manual pressing of fruit, household inventory.
-- Mesh-based ruined districts, suspended monorail and floorless elevator,
+- mesh-based ruined districts, detailed suspended monorail and floorless elevator,
   spherical city horizon; richer cablecar station interactions.
 - Native Quest Android OpenXR backend and platform testing; iOS signing and testing.
 - Localized Georgian, Russian and Tatar dialogue and UI, with cultural review.

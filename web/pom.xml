@@ -7,7 +7,7 @@
 <dependency><groupId>com.badlogicgames.gdx</groupId><artifactId>gdx-backend-gwt</artifactId><version>${gdx.version}</version><classifier>sources</classifier></dependency>
 <dependency><groupId>org.gwtproject</groupId><artifactId>gwt-dev</artifactId><version>${gwt.version}</version></dependency>
 </dependencies>
-<build><plugins>
+<build><resources><resource><directory>src/main/resources</directory></resource><resource><directory>src/main/java</directory><includes><include>**/*.java</include></includes></resource></resources><plugins>
 <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-resources-plugin</artifactId><version>3.3.1</version><executions><execution><id>web-shell</id><phase>prepare-package</phase><goals><goal>copy-resources</goal></goals><configuration><outputDirectory>${project.build.directory}/site</outputDirectory><resources><resource><directory>src/main/webapp</directory></resource></resources></configuration></execution></executions></plugin>
 <plugin><groupId>org.codehaus.mojo</groupId><artifactId>exec-maven-plugin</artifactId><version>3.5.0</version><executions><execution><id>gwt</id><phase>prepare-package</phase><goals><goal>exec</goal></goals><configuration><executable>java</executable><workingDirectory>${project.basedir}</workingDirectory><arguments><argument>-Xmx3g</argument><argument>-cp</argument><classpath/><argument>com.google.gwt.dev.Compiler</argument><argument>-war</argument><argument>${project.build.directory}/site</argument><argument>-localWorkers</argument><argument>2</argument><argument>-sourceLevel</argument><argument>1.8</argument><argument>com.eljah.brachiorang.Web</argument></arguments></configuration></execution></executions></plugin>
 </plugins></build></project>

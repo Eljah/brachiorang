@@ -10,7 +10,7 @@ import com.badlogic.gdx.utils.ScreenUtils;
 public final class BrachiOrang extends ApplicationAdapter {
     public final World world=new World();
     private Scene scene; private PerspectiveCamera cam; private SpriteBatch ui; private BitmapFont font;private ShapeRenderer shapes;
-    private boolean xr=false,third=true; private float yaw=0,pitch=-.12f,walkTimer=0,previousHeight=Float.NaN;
+    private boolean xr=false,third=true; private float yaw=0,pitch=-.12f,walkTimer=0,gaitOrigin=Float.NaN;
     private final boolean[] held=new boolean[2]; private final Vector3[] tracked={new Vector3(),new Vector3()};
     private final Matrix4 xrWorld=new Matrix4(),xrInverse=new Matrix4();
     private int width,height;
@@ -28,8 +28,9 @@ public final class BrachiOrang extends ApplicationAdapter {
             }
         });
     }
-    public void setXr(boolean enabled){xr=enabled;previousHeight=Float.NaN;held[0]=held[1]=false;}
+    public void setXr(boolean enabled){xr=enabled;gaitOrigin=Float.NaN;held[0]=held[1]=false;scene.handKnown[0]=scene.handKnown[1]=false;}
     public boolean isXr(){return xr;}
+    public boolean isReady(){return scene!=null;}
     private void action(int i){switch(i){case 0:world.swing(0);break;case 1:world.swing(1);break;case 2:world.releaseBoth();break;case 3:world.step(.18f,.1f);break;case 4:world.foot(0);break;case 5:world.foot(1);break;default:break;}}
     private boolean key(int key){return Gdx.input.isKeyJustPressed(key);}
     private void input(float dt){
@@ -55,13 +56,14 @@ public final class BrachiOrang extends ApplicationAdapter {
     public void xrUpdate(float dt,float hx,float hy,float hz,float dx,float dy,float dz){
         if(!xr)return;
         world.facing.set(-dz,0,dx).nor();if(world.facing.isZero())world.facing.x=1;
-        if(!Float.isNaN(previousHeight)&&Math.abs(hy-previousHeight)>.012f)world.step(Math.abs(hy-previousHeight)*2,dt);
-        previousHeight=hy;world.tick(dt);scene.update();
+        if(Float.isNaN(gaitOrigin))gaitOrigin=hy;
+        if(Math.abs(hy-gaitOrigin)>.045f){world.step(Math.abs(hy-gaitOrigin),dt);gaitOrigin=hy;}
+        world.tick(dt);scene.update();
         xrWorld.idt().translate(world.body.x,world.body.y+.58f-hy,world.body.z).rotate(Vector3.Y,-90).translate(-hx,0,-hz);
         xrInverse.set(xrWorld).inv();
     }
     public void xrHand(int side,float x,float y,float z,boolean gripButton,boolean footButton,boolean footPressed){
-        if(!xr)return; tracked[side].set(x,y,z).mul(xrWorld);
+        if(!xr)return; tracked[side].set(x,y,z).mul(xrWorld);scene.hands[side].set(tracked[side]);scene.handKnown[side]=true;
         if(gripButton&&!held[side])world.grabAt(side,tracked[side]);
         // A button toggles attachment, so a held rear arm never releases due to the other arm moving.
         held[side]=gripButton;
@@ -79,7 +81,7 @@ public final class BrachiOrang extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Matrix4 panel=new Matrix4(inv).translate(-.9f,.38f,-1.7f).scale(.0017f,.0017f,.0017f);
         ui.setProjectionMatrix(cam.combined);ui.setTransformMatrix(panel);ui.begin();
-        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);
+        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Side grips: hands | Index triggers: feet | Rock to walk",0,-58);font.draw(ui,goal(),0,-88);
         ui.end();Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
     }
     String headline(){return world.finished?"DAY COMPLETE":world.lost?"FALLEN INTO THE LIGHT — restart":world.training<6?"TRAINING "+(world.training+1)+"/6":world.current().title;}

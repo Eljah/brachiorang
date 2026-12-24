@@ -13,7 +13,7 @@ public final class WebLauncher extends GwtApplication {
     }
     @Override public ApplicationListener createApplicationListener(){
         game=new BrachiOrang();
-        new Timer(){@Override public void run(){if(Gdx.graphics instanceof GwtGraphics)installXr(game,(GwtGraphics)Gdx.graphics);}}.schedule(1500);
+        new Timer(){@Override public void run(){if(game.isReady()&&Gdx.graphics instanceof GwtGraphics){cancel();installXr(game,(GwtGraphics)Gdx.graphics);}}}.scheduleRepeating(500);
         return game;
     }
     static float[] array(JsArrayNumber a){float[] f=new float[a.length()];for(int i=0;i<f.length;i++)f[i]=(float)a.get(i);return f;}

@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Install Blender
-        run: sudo apt-get update && sudo apt-get install -y blender
+        run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - name: Build CC0 rigs
         run: bash tools/fetch-models.sh
       - name: Maven desktop and WebXR
@@ -30,7 +30,7 @@ jobs:
           name: WebXR
           path: web/target/site
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -38,9 +38,9 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - uses: android-actions/setup-android@v3
-      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
-      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: bash tools/fetch-models.sh
       - run: mvn -B -Pandroid clean package
       - uses: actions/upload-artifact@v4

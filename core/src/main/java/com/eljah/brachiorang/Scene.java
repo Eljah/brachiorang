@@ -22,6 +22,7 @@ final class Scene {
     final Model box,sphere,cylinder;
     final Model adultMesh,babyMesh;
     final World w;
+    final Vector3[] hands={new Vector3(),new Vector3()}; final boolean[] handKnown={false,false};
     static final Color CEMENT=Color.valueOf("A6A598"), RUST=Color.valueOf("7B4630"), DARK=Color.valueOf("343638"), WOOD=Color.valueOf("745745"), GLASS=Color.valueOf("536A6B"), CLOTH=Color.valueOf("35313A"), FUR=Color.valueOf("A75B2F"), FACE=Color.valueOf("634436"), GOLD=Color.valueOf("F2B756"), TEAL=Color.valueOf("58C9AD");
     Scene(World w){
         this.w=w; ModelBuilder b=new ModelBuilder();long a=VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal;
@@ -83,6 +84,9 @@ final class Scene {
                 if((i+j+f)%3==0)block(x-3+j*1.9f,4.02f+f*1.8f,5.14f,1.35f,.15f,.65f,RUST);
             }
         }
+        // A floorless lift rises into an old shaft, rail trolley between the bread and repair districts.
+        block(25,5.8f,1.15f,.14f,4.8f,.14f,RUST);block(25,5.8f,-1.15f,.14f,4.8f,.14f,RUST);
+        block(75,4.25f,0,6.6f,.18f,.23f,DARK);
         // Cable spans a gulf; track over the city.
         line(fixed,new Vector3(46,4.2f,0),new Vector3(65,4.2f,0),.075f,RUST);
         line(fixed,new Vector3(46,4.5f,-.8f),new Vector3(65,4.5f,-.8f),.04f,DARK);
@@ -125,7 +129,7 @@ final class Scene {
         for(int s=0;s<2;s++){
             float z=s==0?-.47f:.47f;
             Vector3 shoulder=new Vector3(p).add(0,.28f*scale,z*scale);
-            Vector3 hand=player&&w.grip[s]!=null?w.grip[s].p:new Vector3(p).add(.52f*scale,(player?1.1f:-.5f)*scale,z*scale);
+            Vector3 hand=player&&w.grip[s]!=null?w.grip[s].p:player&&handKnown[s]?hands[s]:new Vector3(p).add(.52f*scale,(player?1.1f:-.5f)*scale,z*scale);
             limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),player&&w.grip[s]!=null);
             Vector3 hip=new Vector3(p).add(0,-.33f*scale,z*.55f*scale),foot=new Vector3(p).add(.22f*scale,-.85f*scale,z*.65f*scale);
             limb(hip,foot,.38f*scale,.18f*scale,new Vector3(1,0,0),false);
@@ -155,6 +159,11 @@ final class Scene {
             orb(active,held?TEAL:(w.body.dst(h.p)<World.REACH?GOLD:RUST),h.p,.22f,.16f,.22f);
         }
         proxy(w.body,1,CLOTH,true);
+        // Suspended monorail trolley and floorless lift.
+        shape(active,box,DARK,w.monorailX,3.83f,0,1.9f,.28f,1.35f);
+        shape(active,box,RUST,w.monorailX,3.25f,0,1.65f,.17f,.95f);
+        shape(active,box,CEMENT,25,w.liftY+.22f,0,1.8f,.22f,1.7f);
+        for(float z:new float[]{-1,1})shape(active,box,RUST,25,w.liftY-.4f,z,.09f,1.2f,.09f);
         npc(adultMesh,new Vector3(6,1.07f,1.7f),.85f,CLOTH);
         npc(babyMesh,new Vector3(6.16f,1.52f,1.36f),.34f,FUR);
         npc(adultMesh,new Vector3(27,1.07f,2.05f),.92f,CLOTH);

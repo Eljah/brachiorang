@@ -49,7 +49,7 @@ The local world is a tangent patch of a hollow sphere with radial gravity; the
 entire spherical planet is not built. The character meshes have 18-bone initial
 auto rigs; the player uses an analytic two-segment articulated proxy. Skin weights
 still need artist validation. Environment and furnishings use stylized geometry.
-The moving cablecar works as an attachment; other detailed vehicles/rooms are
+The moving cablecar, rail trolley and floorless lift work as moving grips; detailed vehicles/rooms are
 planned in docs rather than claimed complete. Missions use simple interaction
 states, not bespoke simulations of feeding, juicing, etc.
 
