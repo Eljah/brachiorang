@@ -1,0 +1,10 @@
+target/
+**/target/
+.idea/
+*.iml
+*.apk
+*.ipa
+.DS_Store
+core/assets/models/*.g3dj
+core/assets/models/*.jpg
+core/assets/models/*.blend

@@ -1,0 +1,9 @@
+<module rename-to="brachiorang">
+  <inherits name="com.badlogic.gdx.backends.gdx_backends_gwt"/>
+  <inherits name="com.eljah.brachiorang.Core"/>
+  <source path="web"/>
+  <entry-point class="com.eljah.brachiorang.web.WebLauncher"/>
+  <set-property name="user.agent" value="safari"/>
+  <set-configuration-property name="gdx.assetpath" value="../core/assets"/>
+  <set-configuration-property name="gdx.assetoutputpath" value="target/site"/>
+</module>

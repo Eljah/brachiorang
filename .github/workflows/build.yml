@@ -1,0 +1,49 @@
+name: Build BrachiOrang
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install Blender
+        run: sudo apt-get update && sudo apt-get install -y blender
+      - name: Build CC0 rigs
+        run: bash tools/fetch-models.sh
+      - name: Maven desktop and WebXR
+        run: mvn -B -Pweb clean package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Desktop
+          path: desktop/target/brachiorang-desktop-*.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WebXR
+          path: web/target/site
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - run: sudo apt-get update && sudo apt-get install -y blender
+      - run: bash tools/fetch-models.sh
+      - run: mvn -B -Pandroid clean package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Android
+          path: android/target/BrachiOrang-debug.apk

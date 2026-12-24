@@ -1,0 +1,1 @@
+<module><source path=""><exclude name="**/*Test.java"/><exclude name="web/**"/></source></module>
