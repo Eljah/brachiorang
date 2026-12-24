@@ -1,0 +1,40 @@
+name: Build BrachiOrang iOS (unsigned)
+on:
+  push:
+    branches: [main]
+    paths: ['ios/**', 'core/**', 'pom.xml', 'tools/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
+      - run: bash tools/fetch-models.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-models
+          path: core/assets/models
+  ios:
+    runs-on: macos-15
+    needs: assets
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - uses: actions/download-artifact@v4
+        with:
+          name: iOS-models
+          path: core/assets/models
+      - run: mvn -B -Pios -pl ios -am install
+      - run: mvn -B -f ios/pom.xml robovm:create-ipa -Drobovm.iosSkipSigning=true -Drobovm.ipaArchs=arm64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iOS-unsigned
+          path: ios/target/**/*.ipa
+          if-no-files-found: error

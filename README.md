@@ -15,7 +15,7 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
   zip/unzip installed. Debug APK: `android/target/BrachiOrang-debug.apk`.
 - Web: `mvn -Pweb package`; serve `web/target/site` with an HTTP server, HTTPS for XR.
 - iOS: macOS with Xcode and signing credentials, `mvn -Pios install` then from
-  `ios`: `mvn robovm:iphone-sim` or `mvn robovm:ipa`.
+  `ios`: `mvn robovm:iphone-sim` or `mvn robovm:create-ipa`.
 - Generate actual CC0 character assets first: `bash tools/fetch-models.sh` (Blender 4.x).
   Without these assets, the game uses procedural articulated characters.
 
@@ -29,7 +29,7 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 | Look | arrows / drag | head pose |
 | Board nearby transport | T | grip the vehicle handles |
 | Camera | V | stereo head pose |
-| Restart | R | secondary button |
+| Restart | R | thumbstick click |
 
 Gold means a reachable grip or active task marker, mint means attached. Foot cargo
 is independent. The tutorial gates the ten missions: feed and rock baby, laundry,

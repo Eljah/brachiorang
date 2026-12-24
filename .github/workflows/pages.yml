@@ -23,7 +23,20 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y blender python3-numpy
       - run: bash tools/fetch-models.sh
       - run: mvn -B -Pweb clean package
-      - run: touch web/target/site/.nojekyll
+      - name: Build Android APK for the site (optional)
+        continue-on-error: true
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-34' 'build-tools;34.0.0'
+          mvn -B -Pandroid -pl android -am package
+      - name: Add downloadable builds
+        run: |
+          mkdir -p web/target/site/downloads
+          cp desktop/target/brachiorang-desktop-0.1.0-SNAPSHOT.jar web/target/site/downloads/BrachiOrang-desktop.jar
+          if [ -f android/target/BrachiOrang-debug.apk ]; then
+            cp android/target/BrachiOrang-debug.apk web/target/site/downloads/
+            echo '<p><a href="BrachiOrang-debug.apk">Android APK</a></p>' >> web/target/site/downloads/index.html
+          fi
+          touch web/target/site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/target/site
