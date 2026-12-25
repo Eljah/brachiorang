@@ -189,7 +189,11 @@ final class Scene {
             float z=s==0?-.47f:.47f;
             Vector3 shoulder=new Vector3(p).add(0,.28f*scale,z*scale);
             Vector3 hand=player&&w.grip[s]!=null&&(xrHands==null||!xrHands.assist[s])?w.grip[s].p:player&&handKnown[s]?hands[s]:new Vector3(p).add(.52f*scale,(player?1.1f:-.5f)*scale,z*scale);
-            limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),player&&w.grip[s]!=null&&(xrHands==null||!xrHands.assist[s]));
+            boolean attached=player&&w.grip[s]!=null&&(xrHands==null||!xrHands.assist[s]);
+            limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),attached);
+            // Bright wrist marker is at the actual simulated wrist, never
+            // at an arbitrary position on the screen.
+            if(player&&xrHands!=null)glow(attached?TEAL:s==0?LEFT_READY:RIGHT_READY,hand,.20f);
             Vector3 hip=new Vector3(p).add(0,-.33f*scale,z*.55f*scale),foot=new Vector3(p).add(.22f*scale,-.85f*scale,z*.65f*scale);
             limb(hip,foot,.38f*scale,.18f*scale,new Vector3(1,0,0),false);
             if(player&&w.cargo[s])item(new Vector3(foot).add(.1f,0,0),w.training<6?0:w.taskIndex);

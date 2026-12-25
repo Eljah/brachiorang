@@ -8,6 +8,7 @@ public final class DesktopLauncher {
         c.setTitle("BrachiOrang — Life beneath the shell"); c.setWindowedMode(1280, 720); c.useVsync(true);
         BrachiOrang game=new BrachiOrang();
         if(args.length>0 && "--smoke".equals(args[0]))game.setSmokeFrames(30);
+        if(args.length>0 && "--xrtest".equals(args[0]))game.setRehearsal(1,43);
         new Lwjgl3Application(game, c);
     }
 }

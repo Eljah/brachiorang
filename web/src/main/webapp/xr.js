@@ -20,6 +20,12 @@ if(typeof module!=='undefined'&&module.exports)module.exports={brachiQuestButton
 if(typeof window!=='undefined') window.installBrachiXr = function(bridge) {
         var gl=bridge.gl;document.documentElement.dataset.gameReady="true";document.documentElement.dataset.gameMode="webgl";
         var button=document.getElementById('xr'),status=document.getElementById('status'),session=null;
+        if(new URLSearchParams(window.location.search).get('xrtest')==='1'){
+            document.documentElement.dataset.gameMode='xr-rehearsal';
+            status.textContent='XR rehearsal — simulated controllers • ↑/↓ tilt view • R restart';
+            button.disabled=true;
+            return;
+        }
         if(!window.navigator.xr){status.textContent='3D game ready — VR unavailable';return;}
         window.navigator.xr.isSessionSupported('immersive-vr').then(function(ok){
             button.disabled=!ok;status.textContent=ok?'3D game ready — Quest / WebXR':'3D game ready';

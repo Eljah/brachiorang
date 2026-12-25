@@ -5,9 +5,11 @@ import com.badlogic.gdx.math.*;
 public final class Shell {
     private Shell(){}
     public static Vector3 point(Vector3 local,Vector3 out){
-        float longitude=local.x/World.RADIUS, latitude=local.z/World.RADIUS, r=World.RADIUS+local.y;
-        float c=MathUtils.cos(latitude);
-        return out.set(r*MathUtils.sin(longitude)*c, r*MathUtils.cos(longitude)*c-World.RADIUS,r*MathUtils.sin(latitude));
+        // LibGDX's fast trig lookup table quantizes angles. At R=1200m
+        // that quantization is centimetres to decimetres of VR camera jitter.
+        double longitude=(double)local.x/World.RADIUS, latitude=(double)local.z/World.RADIUS, r=(double)World.RADIUS+local.y;
+        double c=Math.cos(latitude);
+        return out.set((float)(r*Math.sin(longitude)*c),(float)(r*Math.cos(longitude)*c-World.RADIUS),(float)(r*Math.sin(latitude)));
     }
     public static Quaternion orientation(float x,float z,Quaternion out){
         return out.setFromAxisRad(Vector3.Z,-x/World.RADIUS).mul(new Quaternion().setFromAxisRad(Vector3.X,z/World.RADIUS));

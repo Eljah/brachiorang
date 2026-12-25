@@ -40,9 +40,22 @@ public final class WebLauncher extends GwtApplication {
     }
     @Override public ApplicationListener createApplicationListener(){
         game=new BrachiOrang();
+        boolean demo="1".equals(Window.Location.getParameter("xrtest"));
+        if(demo){
+            String occlusion=Window.Location.getParameter("occlusion"),pitch=Window.Location.getParameter("pitch");
+            int scenario="free".equals(occlusion)?2:"rear".equals(occlusion)?3:1;
+            float degrees=43;
+            if(pitch!=null)try{degrees=Float.parseFloat(pitch);}catch(NumberFormatException ignored){}
+            if(Float.isNaN(degrees)||Float.isInfinite(degrees))degrees=43;
+            game.setRehearsal(scenario,degrees);
+        }
+        if(demo)new Timer(){@Override public void run(){if(game.isReady())publishRehearsal(game);}}.scheduleRepeating(250);
         new Timer(){@Override public void run(){if(compat!=null){cancel();return;}if(game.isReady()&&Gdx.graphics instanceof GwtGraphics){cancel();installXr(game,(GwtGraphics)Gdx.graphics);}}}.scheduleRepeating(500);
         return game;
     }
+    private static native void publishRehearsal(BrachiOrang game) /*-{
+        $doc.documentElement.dataset.xrMaxX=game.@com.eljah.brachiorang.BrachiOrang::rehearsalMaxX()();
+    }-*/;
     static float[] array(JsArrayNumber a){float[] f=new float[a.length()];for(int i=0;i<f.length;i++)f[i]=(float)a.get(i);return f;}
     static void eye(BrachiOrang b,JsArrayNumber projection,JsArrayNumber view,int x,int y,int w,int h){b.xrEye(array(projection),array(view),x,y,w,h);}
     private static native void installXr(BrachiOrang game,GwtGraphics graphics) /*-{

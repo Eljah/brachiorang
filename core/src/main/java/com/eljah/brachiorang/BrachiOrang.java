@@ -13,9 +13,13 @@ public final class BrachiOrang extends ApplicationAdapter {
     private boolean xr=false,third=true,xrFrameDirty; private float yaw=0,pitch=-.12f,walkTimer=0,gaitOrigin=Float.NaN;
     private final XrHands xrHands=new XrHands(world);
     private float xrDt,xrHx,xrHy,xrHz;
-    private final Matrix4 xrWorld=new Matrix4(),xrInverse=new Matrix4();
+    private final Matrix4 xrInverse=new Matrix4();
     private int width,height;
     private int smokeFrames=-1; private boolean renderedFrame;
+    private int rehearsal;private float rehearsalTime,rehearsalPitch=43f,rehearsalMaxX;
+    private final XrRehearsal.Hand demoHand=new XrRehearsal.Hand();
+    public void setRehearsal(int scenario,float degrees){rehearsal=scenario;rehearsalPitch=MathUtils.clamp(degrees,0,89);}
+    public float rehearsalMaxX(){return rehearsalMaxX;}
     public void setSmokeFrames(int n){smokeFrames=n;}
     @Override public void create(){
         scene=new Scene(world);cam=new PerspectiveCamera(67, Gdx.graphics.getWidth(),Gdx.graphics.getHeight());cam.near=.06f;cam.far=3500;
@@ -30,6 +34,7 @@ public final class BrachiOrang extends ApplicationAdapter {
                 if(y<height*.8f){yaw+=(x-lastX)*.006f;pitch=MathUtils.clamp(pitch-(y-lastY)*.006f,-1.45f,1.40f);}lastX=x;lastY=y;return true;
             }
         });
+        if(rehearsal>0)setXr(true);
     }
     public void setXr(boolean enabled){xr=enabled;gaitOrigin=Float.NaN;xrHands.begin();xrFrameDirty=false;scene.xrHands=enabled?xrHands:null;scene.handKnown[0]=scene.handKnown[1]=false;scene.firstPerson=enabled||!third;}
     public boolean isXr(){return xr;}
@@ -46,6 +51,7 @@ public final class BrachiOrang extends ApplicationAdapter {
         if(Gdx.input.isKeyPressed(Input.Keys.S)&&walkTimer>.22f){world.facing.scl(-1);action(3);world.facing.scl(-1);walkTimer=0;}
     }
     @Override public void render(){
+        if(rehearsal>0){renderRehearsal();return;}
         if(xr)return;
         float dt=Gdx.graphics.getDeltaTime();input(dt);world.tick(dt);if(world.lost)pitch=Math.max(-1.48f,pitch-dt*.55f);scene.firstPerson=!third;scene.update();
         Gdx.gl.glViewport(0,0,width,height);ScreenUtils.clear(.095f,.12f,.15f,1,true);
@@ -56,6 +62,27 @@ public final class BrachiOrang extends ApplicationAdapter {
         Shell.point(cam.position,cam.position);cam.direction.set(tangent.transform(gaze));cam.up.set(tangent.transform(new Vector3(Vector3.Y)));cam.update();
         scene.draw(cam);hud();renderedFrame=true;
         if(smokeFrames>0 && --smokeFrames==0)Gdx.app.exit();
+    }
+    private void renderRehearsal(){
+        float dt=MathUtils.clamp(Gdx.graphics.getDeltaTime(),.001f,.05f);
+        if(rehearsalTime>=XrRehearsal.DURATION||key(Input.Keys.R)){xrRestart();rehearsalTime=0;}
+        if(Gdx.input.isKeyPressed(Input.Keys.UP))rehearsalPitch=Math.min(89,rehearsalPitch+dt*45);
+        if(Gdx.input.isKeyPressed(Input.Keys.DOWN))rehearsalPitch=Math.max(0,rehearsalPitch-dt*45);
+        // Same entry points and view matrix as a genuine WebXR frame.
+        float angle=rehearsalPitch*MathUtils.degreesToRadians;
+        xrUpdate(dt,0,XrRehearsal.HEAD_Y,0,0,MathUtils.sin(angle),-MathUtils.cos(angle));
+        for(int side=0;side<2;side++){
+            XrRehearsal.hand(rehearsalTime,side,rehearsal,demoHand);
+            xrHand(side,demoHand.x,demoHand.y,demoHand.z,demoHand.tracked,true,demoHand.grip,false);
+        }
+        xrFinishFrame();
+        rehearsalMaxX=Math.max(rehearsalMaxX,world.body.x);
+        Gdx.gl.glViewport(0,0,width,height);ScreenUtils.clear(.095f,.12f,.15f,1,true);
+        Matrix4 p=new Matrix4().setToProjection(.06f,3500,90f,(float)width/Math.max(1,height));
+        Matrix4 v=new Matrix4().translate(0,XrRehearsal.HEAD_Y,0).rotate(Vector3.X,rehearsalPitch).inv();
+        xrEye(p.val,v.val,0,0,width,height);
+        rehearsalTime+=dt;renderedFrame=true;
+        if(smokeFrames>0&&--smokeFrames==0)Gdx.app.exit();
     }
     /** XR frame: reference pose in metres, heading converted from WebXR -Z to world +X. */
     public void xrUpdate(float dt,float hx,float hy,float hz,float dx,float dy,float dz){
@@ -76,8 +103,7 @@ public final class BrachiOrang extends ApplicationAdapter {
         if(!xrFrameDirty)return;
         xrHands.finish(xrDt);
         for(int s=0;s<2;s++){scene.handKnown[s]=xrHands.visible(s);scene.hands[s].set(xrHands.palms[s]);}
-        xrWorld.idt().translate(world.body.x,world.body.y+.58f-xrHy,world.body.z).rotate(Vector3.Y,-90).translate(-xrHx,0,-xrHz);
-        xrInverse.set(Shell.tangent(world.body.x,world.body.z,new Matrix4()).mul(xrWorld)).inv();
+        XrView.inverse(world,xrHands.eyePosition(new Vector3()),xrHx,xrHy,xrHz,xrInverse);
         scene.firstPerson=true;scene.update();xrFrameDirty=false;
     }
     public void xrEye(float[] projection,float[] view,int x,int y,int w,int h){
@@ -92,9 +118,12 @@ public final class BrachiOrang extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Matrix4 panel=new Matrix4(inv).translate(-.9f,.38f,-1.7f).scale(.0017f,.0017f,.0017f);
         ui.setProjectionMatrix(cam.combined);ui.setTransformMatrix(panel);ui.begin();
-        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Hold trigger or side grip; release to let go",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
-        font.draw(ui,"L: "+xrHands.label(0),0,-144);
-        font.draw(ui,"R: "+xrHands.label(1),0,-170);
+        font.setColor(Color.WHITE);font.draw(ui,rehearsal>0?"XR REHEARSAL (simulated) | "+headline():headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Hold trigger or side grip; release to let go",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
+        font.setColor(Scene.LEFT_READY);
+        font.draw(ui,"L: "+xrHands.label(0)+" / "+XrView.direction(xrHands.palms[0],cam.view,cam.projection),0,-144);
+        font.setColor(Scene.RIGHT_READY);
+        font.draw(ui,"R: "+xrHands.label(1)+" / "+XrView.direction(xrHands.palms[1],cam.view,cam.projection),0,-170);
+        font.setColor(Color.WHITE);
         font.draw(ui,"Body x: "+(Math.round(world.body.x*100)/100f)+" m | Spread hands to move",0,-196);
         font.draw(ui,"X/A: feet | Rock to walk | Stick click: restart",0,-222);
         ui.end();Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);

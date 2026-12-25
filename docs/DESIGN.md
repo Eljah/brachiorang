@@ -51,10 +51,24 @@ per stereo frame after both controller samples:
   After transfer, the span is recalibrated to the two virtual wrist positions
   so releasing the rear hand alone does not teleport the body. Gravity
   resumes only after the final grip releases.
-- Pose validity and grip/trigger input are independent. A hidden rear controller
-  contributes zero displacement until tracked again, but retains its attachment
-  until a known button release. A hidden free hand freezes its span and cannot
-  catch; the first recovered pose establishes a fresh motion baseline.
+- Pose validity and grip/trigger input are independent. A hidden controller
+  contributes zero displacement until tracked again, but the other controller
+  continues to move the span. An attached hidden wrist retains its anchor until
+  a known button release. A hidden free wrist is drawn at its estimated virtual
+  position and cannot catch. The first recovered pose establishes a fresh
+  motion baseline; the solver then corrects towards the calibrated separation
+  at a bounded rate (2 game m/s of span correction), avoiding abrupt jumps.
+- At the first real catch, align both palms with the fixed anchor and calibrate
+  the HMD position relative to the midpoint. The camera tracks the body root
+  with that calibrated anatomical offset. Each eye uses the same camera mapping;
+  wrist direction is calculated from its actual view/projection matrices.
+  A wrist outside the optical frustum is not teleported into view; the HUD
+  reports LOOK DOWN/UP/LEFT/RIGHT or BEHIND. Use double-precision trig for the
+  spherical chart, as a lookup-table angle step on a 1200m sphere is too coarse
+  for headset motion.
+- The repeatable XrRehearsal traces drive exactly the same Java input, solver,
+  shell transform and eye renderer as WebXR. Test normal motion and transient
+  loss of either controller, as well as actual projected wrist locations.
 - Index trigger or side squeeze hold a hand; X/A operate the left/right feet.
   WebXR reads gamepad buttons and select/squeeze events, and ignores emulated
   position for catches/motion. Native OpenXR checks POSITION_TRACKED separately
