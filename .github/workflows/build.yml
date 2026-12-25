@@ -31,8 +31,8 @@ jobs:
           timeout 60 google-chrome --headless --no-sandbox --disable-dev-shm-usage --use-angle=swiftshader --enable-unsafe-swiftshader --virtual-time-budget=15000 --dump-dom http://localhost:8090/ >/tmp/brachio-dom.html
           grep 'data-game-ready="true"' /tmp/brachio-dom.html
           grep 'data-game-mode="webgl"' /tmp/brachio-dom.html
-          timeout 60 google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-webgl --virtual-time-budget=15000 --dump-dom http://localhost:8090/ >/tmp/brachio-compat.html
-          grep 'data-game-ready="true"' /tmp/brachio-compat.html
+          timeout 60 google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-webgl --run-all-compositor-stages-before-draw --virtual-time-budget=25000 --dump-dom http://localhost:8090/ >/tmp/brachio-compat.html
+          grep 'data-game-ready="true"' /tmp/brachio-compat.html || { cat /tmp/brachio-compat.html; exit 1; }
           grep 'data-game-mode="canvas2d"' /tmp/brachio-compat.html
           grep 'Training 1/6' /tmp/brachio-compat.html
       - uses: actions/upload-artifact@v4

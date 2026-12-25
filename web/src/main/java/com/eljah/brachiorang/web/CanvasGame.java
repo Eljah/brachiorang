@@ -39,6 +39,7 @@ final class CanvasGame {
         new com.google.gwt.user.client.Timer(){@Override public void run(){
             bind(CanvasGame.this);
             setStatus("Compatibility mode · playable without WebGL");
+            tick(.016f);render();
             AnimationScheduler.get().requestAnimationFrame(new AnimationScheduler.AnimationCallback(){
                 @Override public void execute(double time){
                     float dt=last<0?.016f:(float)Math.min(.06,Math.max(0,(time-last)/1000));last=time;
@@ -73,6 +74,11 @@ final class CanvasGame {
         $doc.documentElement.dataset.training=String(stage);
         $doc.documentElement.dataset.position=String(position);
     }-*/;
+    private static native int chromeHeight() /*-{
+        var h=0;
+        ['header','.compat-hud','.compat-controls'].forEach(function(s){var e=$doc.querySelector(s);if(e)h+=e.getBoundingClientRect().height;});
+        return Math.ceil(h);
+    }-*/;
     void held(String k,boolean b){if("w".equals(k))walk=b;else if("s".equals(k))back=b;}
     void action(String k){
         switch(k){
@@ -102,7 +108,7 @@ final class CanvasGame {
     void circle(double x,double y,double radius,String color){ctx.setFillStyle(color);ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();}
     void label(String s,double px,double py,String color){ctx.setFillStyle(color);ctx.setFont("13px sans-serif");ctx.fillText(s,px,py);}
     void render(){
-        int nw=Math.max(300,Window.getClientWidth()), nh=Math.max(220,Window.getClientHeight()-204);
+        int nw=Math.max(300,Window.getClientWidth()), nh=Math.max(180,Window.getClientHeight()-chromeHeight()-1);
         if(nw!=w||nh!=h){w=nw;h=nh;canvas.setCoordinateSpaceWidth(w);canvas.setCoordinateSpaceHeight(h);canvas.setWidth(w+"px");canvas.setHeight(h+"px");}
         scale=Math.min(76,Math.min(w/12.5,h/5.8));originX=w*.40;originY=h*.63+cameraY*scale*.20;
         rect(0,0,w,h,"#25323a");
@@ -157,9 +163,10 @@ final class CanvasGame {
         }
         circle(bx,by+r*.05,r*1.1,"#a7653b");rect(bx-r*.7,by-r*.2,r*1.4,r*1.0,"#4f5149");
         circle(bx,by-r*1.25,r*.78,"#bf7d4d");circle(bx+world.facing.x*r*.34,by-r*1.16,r*.50,"#745141");
-        for(int s=0;s<2;s++){double fx=bx+(s==0?-r*.9:r*.9),fy=by+r*2;
-            line(bx+(s==0?-r*.3:r*.3),by+r*.7,fx,by+r*1.38,r*.6,"#97613d");
-            line(fx,by+r*1.38,fx+world.facing.x*r*.48,fy,r*.45,"#bb7a48");
+        for(int s=0;s<2;s++){double fx=bx+(s==0?-r*.9:r*.9),fy=world.grounded?y(0)-r*.18:by+r*2;
+            double kneeY=(by+r*.7+fy)*.5;
+            line(bx+(s==0?-r*.3:r*.3),by+r*.7,fx,kneeY,r*.6,"#97613d");
+            line(fx,kneeY,fx+world.facing.x*r*.48,fy,r*.45,"#bb7a48");
             if(world.cargo[s])rect(fx-r*.45,fy-r*.1,r*.9,r*.58,"#e4c17c");
         }
         if(world.lost){rect(0,h*.30,w,h*.21,"#283338");label("FALLING TOWARD THE LIGHT — press R to restart",Math.max(10,w*.5-170),h*.41,"#fff2c5");}
