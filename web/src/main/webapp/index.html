@@ -1,3 +1,19 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>BrachiOrang — Life beneath the shell</title>
-<style>html,body{margin:0;background:#1c2528;color:#eee;font:15px system-ui;overflow:hidden}header{height:50px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#202a2e;border-bottom:1px solid #4a5351}strong{letter-spacing:2px;color:#e3b77a}button{background:#75c6b0;color:#14251e;border:0;border-radius:5px;padding:9px 14px;font-weight:700;cursor:pointer}button:disabled{opacity:.35}a{color:#75c6b0;text-decoration:none;margin-right:12px}#status{color:#aabbbb;margin-left:12px;font-size:12px}canvas{display:block;touch-action:none}</style>
-<header><div><strong>BrachiOrang</strong> <span id="status">Loading world…</span></div><div><a href="downloads/">Downloads</a><button id="xr" disabled>Enter VR</button></div></header><div id="game"></div><script src="xr.js"></script><script src="brachiorang/brachiorang.nocache.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BrachiOrang — Life beneath the shell</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;background:#1c2528;color:#eee;font:15px system-ui}body{overflow-x:hidden}header{min-height:50px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;background:#202a2e;border-bottom:1px solid #4a5351}strong{letter-spacing:1.5px;color:#e3b77a}button{background:#75c6b0;color:#14251e;border:0;border-radius:5px;padding:9px 14px;font-weight:700;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.35;cursor:default}a{color:#75c6b0;text-decoration:none;margin-right:12px}#status{color:#b5c9c2;margin-left:12px;font-size:12px}canvas{display:block;touch-action:none}#game{min-height:200px}.loading{padding:24px;color:#b4c2bd}.compat-hud{padding:8px 14px;background:#202a2e;display:grid;gap:3px}.compat-hud strong{font-size:19px}.compat-hud span{font-size:13px}.compat-hud span:last-child{color:#b5c9c2}.compat-controls{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#202a2e;justify-content:center}.compat-controls button{flex:1 1 112px;min-height:36px;padding:6px}.compat-controls button:active{background:#e3b77a}#compat-canvas{width:100%;max-width:100%;outline:none}
+@media(max-width:640px){header{align-items:flex-start;flex-wrap:wrap}#status{display:block;margin:3px 0 0}.compat-controls button{flex-basis:90px;font-size:12px}}
+</style>
+</head>
+<body>
+<header><div><strong>BrachiOrang</strong><span id="status" role="status">Loading world…</span></div><div><a href="?mode=compat">Compatibility mode</a><a href="downloads/">Downloads</a><button id="xr" disabled>Enter VR</button></div></header>
+<div id="game"><div class="loading">Starting the game. If 3D graphics cannot start, <a href="?mode=compat">play in compatibility mode</a>.</div></div>
+<noscript>Enable JavaScript to play BrachiOrang.</noscript>
+<script src="xr.js"></script>
+<script src="brachiorang/brachiorang.nocache.js"></script>
+</body>
+</html>

@@ -1,9 +1,9 @@
 window.installBrachiXr = function(bridge) {
-        var gl=bridge.gl;document.documentElement.dataset.gameReady="true";
+        var gl=bridge.gl;document.documentElement.dataset.gameReady="true";document.documentElement.dataset.gameMode="webgl";
         var button=document.getElementById('xr'),status=document.getElementById('status'),session=null;
-        if(!window.navigator.xr){status.textContent='WebXR unavailable here — flat mode ready.';return;}
+        if(!window.navigator.xr){status.textContent='3D game ready — VR unavailable';return;}
         window.navigator.xr.isSessionSupported('immersive-vr').then(function(ok){
-            button.disabled=!ok;status.textContent=ok?'Quest / WebXR ready':'Flat mode ready';
+            button.disabled=!ok;status.textContent=ok?'3D game ready — Quest / WebXR':'3D game ready';
         }).catch(function(){status.textContent='WebXR support could not be checked';});
         var last=0,foot=[false,false],restart=false;
         button.onclick=function(){

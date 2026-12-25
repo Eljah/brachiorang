@@ -52,3 +52,6 @@ Downloads: https://eljah.github.io/brachiorang/downloads/ . GitHub Actions build
 
 See [game design](docs/DESIGN.md), [asset provenance](core/assets/models/README.md)
 and [Actions](https://github.com/Eljah/brachiorang/actions) for builds and their status.
+
+### Browser compatibility
+The Pages URL opens the actual game. WebGL 2 or WebGL 1 is selected automatically. If graphics acceleration is unavailable, a Canvas2D side-view renderer takes over using the same Java World, missions, transport and controls. The compatibility link also forces this mode; VR remains available only in the WebGL build.

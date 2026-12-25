@@ -46,7 +46,9 @@ jobs:
           cp android/target/BrachiOrang-Quest2-debug.apk web/target/site/downloads/
           echo '<p><a href="BrachiOrang-Quest2-debug.apk">Quest 2 OpenXR APK (experimental)</a></p>' >> web/target/site/downloads/index.html
       - name: Write deployment revision
-        run: printf "%s\n" "$GITHUB_SHA" > web/target/site/build.txt
+        run: |
+          printf "%s\n" "$GITHUB_SHA" > web/target/site/build.txt
+          sed -i "s|src=\"xr.js\"|src=\"xr.js?v=$GITHUB_SHA\"|; s|src=\"brachiorang/brachiorang.nocache.js\"|src=\"brachiorang/brachiorang.nocache.js?v=$GITHUB_SHA\"|" web/target/site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/target/site
