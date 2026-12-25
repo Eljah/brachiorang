@@ -171,7 +171,13 @@ public final class World {
         float old=rideX,oldRail=monorailX,oldLift=liftY;rideX=55.6f-9.4f*(float)Math.cos(clock*.22f);
         monorailX=75+2.4f*(float)Math.sin(clock*.42f);liftY=CEILING+2.4f*(1-(float)Math.cos(clock*.35f))*.5f;
         for(Hold h:holds){if(h.vehicle==1)h.p.x=rideX;else if(h.vehicle==2)h.p.x=monorailX;else if(h.vehicle==3)h.p.y=liftY;}
-        if(lost||finished)return;
+        if(lost){
+            // Continue the fall toward the real star after crossing the rescue threshold.
+            // Restart remains available; no artificial floor or return force in the void.
+            if(body.y>-RADIUS+90){velocity.y-=9.81f*dt;body.y=Math.max(-RADIUS+90,body.y+velocity.y*dt);}
+            return;
+        }
+        if(finished)return;
         int n=0;float tx=0,ty=0;Vector3 mean=new Vector3(),pull=new Vector3();
         for(int s=0;s<2;s++){Hold h=grip[s];if(h==null)continue;n++;mean.add(h.p);
             if(h.vehicle==1){tx+=rideX-old;if(rideX>63)household.cableCrossed=true;}

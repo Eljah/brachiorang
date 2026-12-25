@@ -45,6 +45,8 @@ jobs:
           mvn -B -Pquest -pl android -am clean package
           cp android/target/BrachiOrang-Quest2-debug.apk web/target/site/downloads/
           echo '<p><a href="BrachiOrang-Quest2-debug.apk">Quest 2 OpenXR APK (experimental)</a></p>' >> web/target/site/downloads/index.html
+      - name: Write deployment revision
+        run: printf "%s\n" "$GITHUB_SHA" > web/target/site/build.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/target/site

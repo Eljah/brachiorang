@@ -21,6 +21,7 @@ final class Scene {
     static DefaultShaderProvider shaderProvider(){DefaultShader.Config c=new DefaultShader.Config();c.numBones=24;return new DefaultShaderProvider(c);}
     final Environment env=new Environment();
     final Array<ModelInstance> fixed=new Array<ModelInstance>(), active=new Array<ModelInstance>();
+    final Array<Vector3> fixedCenters=new Array<Vector3>(); final com.badlogic.gdx.utils.FloatArray fixedRadii=new com.badlogic.gdx.utils.FloatArray();
     final Model box,sphere,cylinder,globe;
     final Texture concrete; boolean firstPerson;
     final Model adultMesh,babyMesh;
@@ -46,6 +47,7 @@ final class Scene {
         for(Material mat:shell.materials){mat.set(IntAttribute.createCullFace(GL20.GL_FRONT));mat.set(ColorAttribute.createEmissive(Color.valueOf("1B2025")));}
         ModelInstance sun=shape(fixed,globe,Color.valueOf("FFE9AF"),World.SUN.x,World.SUN.y,World.SUN.z,175,175,175);
         for(Material mat:sun.materials)mat.set(ColorAttribute.createEmissive(Color.valueOf("FFF1C3")));
+        for(ModelInstance i:fixed){fixedCenters.add(i.transform.getTranslation(new Vector3()));fixedRadii.add(i.transform.getScale(new Vector3()).len()*.51f);}
     }
     Model load(String id){
         try{if(Gdx.files.internal("models/"+id+".g3dj").exists())return new G3dModelLoader(new JsonReader()).loadModel(Gdx.files.internal("models/"+id+".g3dj"));}catch(Exception e){Gdx.app.log("assets","Proxy model: "+e.getMessage());}
@@ -156,6 +158,22 @@ final class Scene {
         line(active,shoulder,elbow,width,FUR);line(active,elbow,hand,width*.78f,FUR);
         orb(active,FACE,elbow,width,width,width);orb(active,attached?TEAL:FACE,hand,width*1.2f,width*.85f,width);
     }
+    // Task-specific items are rendered both on their station and on the carrying foot.
+    void item(Vector3 p,int task){
+        switch(task){
+            case 0: shape(active,cylinder,Color.valueOf("D6D8CE"),p.x,p.y,p.z,.18f,.29f,.18f);
+                shape(active,cylinder,GOLD,p.x,p.y+.18f,p.z,.10f,.09f,.10f);break;
+            case 1:case 2: shape(active,box,Color.valueOf("BD7A76"),p.x,p.y,p.z,.32f,.10f,.26f);break;
+            case 3: shape(active,box,WOOD,p.x,p.y,p.z,.44f,.18f,.24f);break;
+            case 4: shape(active,box,Color.valueOf("D4C4A7"),p.x,p.y,p.z,.32f,.045f,.20f);break;
+            case 5:case 6: for(int k=0;k<3;k++)orb(active,task==5?GOLD:Color.valueOf("A74129"),new Vector3(p).add((k-1)*.12f,k==1?.08f:0,0),.15f,.15f,.15f);break;
+            case 7:orb(active,Color.valueOf("C99D59"),p,.38f,.20f,.25f);break;
+            case 8: shape(active,cylinder,Color.valueOf("7F9FA4"),p.x,p.y,p.z,.25f,.35f,.25f);
+                shape(active,cylinder,DARK,p.x,p.y+.20f,p.z,.12f,.08f,.12f);break;
+            case 9: for(int k=0;k<8;k++){float a=k*MathUtils.PI/4;orb(active,RUST,new Vector3(p).add(MathUtils.cos(a)*.13f,0,MathUtils.sin(a)*.13f),.11f,.10f,.11f);}break;
+            default:orb(active,GOLD,p,.22f,.22f,.22f);
+        }
+    }
     void proxy(Vector3 p,float scale,Color clothes,boolean player){
         if(!player||!firstPerson){orb(active,clothes,new Vector3(p).add(0,.04f*scale,0),.76f*scale,1.0f*scale,.79f*scale);
         orb(active,FUR,new Vector3(p).add(0,.63f*scale,0),.55f*scale,.56f*scale,.60f*scale);
@@ -168,7 +186,7 @@ final class Scene {
             limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),player&&w.grip[s]!=null);
             Vector3 hip=new Vector3(p).add(0,-.33f*scale,z*.55f*scale),foot=new Vector3(p).add(.22f*scale,-.85f*scale,z*.65f*scale);
             limb(hip,foot,.38f*scale,.18f*scale,new Vector3(1,0,0),false);
-            if(player&&w.cargo[s])orb(active,GOLD,new Vector3(foot).add(.1f,0,0),.35f,.35f,.35f);
+            if(player&&w.cargo[s])item(new Vector3(foot).add(.1f,0,0),w.training<6?0:w.taskIndex);
         }
     }
     ModelInstance npc(Model mesh,Vector3 p,float scale,Color clothes){
@@ -195,7 +213,7 @@ final class Scene {
             float stride=w.grounded?.12f*MathUtils.sin(w.clock*7+s*MathUtils.PI):0;
             Vector3 foot=new Vector3(w.body).add(.15f+stride,-.91f,z*.65f);
             Rig.aim(i,"thigh"+suffix,"shin"+suffix,"foot"+suffix,foot,new Vector3(1,0,0),1);
-            if(w.cargo[s])orb(active,GOLD,new Vector3(foot).add(.10f,0,0),.32f,.32f,.32f);
+            if(w.cargo[s])item(new Vector3(foot).add(.10f,0,0),w.training<6?0:w.taskIndex);
             if(w.grip[s]!=null)orb(active,TEAL,hand,.19f,.15f,.19f);
         }
         active.add(i);
@@ -220,9 +238,9 @@ final class Scene {
         for(float z:new float[]{-1,1})shape(active,box,RUST,25,w.liftY-.4f,z,.09f,1.2f,.09f);
         float sway=w.household.sleep<1?.055f*MathUtils.sin(w.clock*(w.taskIndex==1?4:1.4f)):0;
         Vector3 mother=new Vector3(6+sway,1.07f,1.7f);
-        npc(adultMesh,mother,.85f,CLOTH);
+        if(Math.abs(w.body.x-6)<23)npc(adultMesh,mother,.85f,CLOTH);
         Vector3 baby=new Vector3(mother).add(.30f,.32f,-.06f);
-        ModelInstance child=npc(babyMesh,baby,.34f,FUR);
+        ModelInstance child=Math.abs(w.body.x-6)<23?npc(babyMesh,baby,.34f,FUR):null;
         if(child!=null)for(String s:new String[]{"_L","_R"}){
             Vector3 grasp=new Vector3(mother).add(.18f,.36f,s.equals("_L")?-.19f:.19f);
             Rig.aim(child,"upperarm"+s,"forearm"+s,"hand"+s,grasp,new Vector3(0,0,s.equals("_L")?-1:1),1.0f);
@@ -230,17 +248,18 @@ final class Scene {
         if(w.household.fuel>0)orb(active,Color.valueOf("FF9B40"),new Vector3(4,.55f,1.42f),.38f,.35f,.055f);
         if(w.household.juice>0)shape(active,cylinder,Color.valueOf("9F3D35"),40,1.55f,1.65f,.25f,.35f,.25f);
 
-        npc(adultMesh,new Vector3(27,1.07f,2.05f),.92f,CLOTH);
+        if(Math.abs(w.body.x-27)<23)npc(adultMesh,new Vector3(27,1.07f,2.05f),.92f,CLOTH);
         if(!w.finished && w.training>=6){
             World.Task t=w.current();float goal=w.delivered>=t.count||w.cargo[0]||w.cargo[1]?t.delivery:t.pickup;
             orb(active,GOLD,new Vector3(goal,2.85f,0),.39f,.39f,.39f);
-            orb(active,GOLD,new Vector3(t.pickup,1.18f,1.2f),.31f,.31f,.31f);
+            if(w.delivered+(w.cargo[0]?1:0)+(w.cargo[1]?1:0)<t.count)item(new Vector3(t.pickup,1.53f,1.2f),w.taskIndex);
         }
+        if(w.training==4)item(new Vector3(w.body.x+.65f,1.1f,0),0);
         for(ModelInstance i:active)curve(i);
     }
     void draw(Camera cam){
         batch.begin(cam);
-        for(ModelInstance i:fixed)batch.render(i,env);
+        for(int k=0;k<fixed.size;k++)if(cam.frustum.sphereInFrustum(fixedCenters.get(k),fixedRadii.get(k)))batch.render(fixed.get(k),env);
         for(ModelInstance i:active)batch.render(i,env);
         batch.end();
     }

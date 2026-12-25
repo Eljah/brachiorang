@@ -46,7 +46,7 @@ public final class BrachiOrang extends ApplicationAdapter {
     }
     @Override public void render(){
         if(xr)return;
-        float dt=Gdx.graphics.getDeltaTime();input(dt);world.tick(dt);scene.firstPerson=!third;scene.update();
+        float dt=Gdx.graphics.getDeltaTime();input(dt);world.tick(dt);if(world.lost)pitch=Math.max(-1.48f,pitch-dt*.55f);scene.firstPerson=!third;scene.update();
         Gdx.gl.glViewport(0,0,width,height);ScreenUtils.clear(.095f,.12f,.15f,1,true);
         Vector3 gaze=new Vector3(MathUtils.cos(yaw)*MathUtils.cos(pitch),MathUtils.sin(pitch),MathUtils.sin(yaw)*MathUtils.cos(pitch));
         cam.position.set(world.body).add(0,.58f,0);
@@ -87,10 +87,11 @@ public final class BrachiOrang extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Matrix4 panel=new Matrix4(inv).translate(-.9f,.38f,-1.7f).scale(.0017f,.0017f,.0017f);
         ui.setProjectionMatrix(cam.combined);ui.setTransformMatrix(panel);ui.begin();
-        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Side grips: hands | Index triggers: feet | Rock to walk",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
+        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Squeeze side: toggle grip | Index: foot | Rock to walk",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
+        font.draw(ui,"LEFT "+(world.grip[0]!=null?"ATTACHED":"FREE")+"  |  RIGHT "+(world.grip[1]!=null?"ATTACHED":"FREE")+"  |  Stick click: restart",0,-144);
         ui.end();Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
     }
-    String headline(){return world.finished?"DAY COMPLETE":world.lost?"FALLEN INTO THE LIGHT — restart":world.training<6?"TRAINING "+(world.training+1)+"/6":world.current().title;}
+    String headline(){return world.finished?"DAY COMPLETE":world.lost?"FALLING TOWARD THE LIGHT — restart":world.training<6?"TRAINING "+(world.training+1)+"/6":world.current().title;}
     String goal(){if(world.training<6){String[] s=xr?new String[]{"Side grip: grab with the free hand","Side grip: transfer rear hand","Both side grips: release above floor","Rock head height to walk","Index trigger: pick up bottle","Same trigger: put bottle down"}:new String[]{"Q / E: alternate hands","Q / E: transfer the other hand","SPACE: let go above the floor","W: walk by rocking","Z or X: pick up a bottle","Same foot: put it down"};return s[world.training];} if(world.finished)return "Everyday life continues.";World.Task t=world.current();if(world.delivered>=t.count)return "Use either foot at "+t.delivery+"m: "+t.use+"  "+world.work+"/"+t.operations;return (world.cargo[0]||world.cargo[1]?"Delivery "+t.delivery+"m: "+t.use:"Pick up "+t.item+" at "+t.pickup+"m")+"  ("+world.delivered+"/"+t.count+")";}
     void hud(){
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);Matrix4 ortho=new Matrix4().setToOrtho2D(0,0,width,height);
