@@ -3,6 +3,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.TextureAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.loader.G3dModelLoader;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
@@ -19,21 +21,31 @@ final class Scene {
     static DefaultShaderProvider shaderProvider(){DefaultShader.Config c=new DefaultShader.Config();c.numBones=24;return new DefaultShaderProvider(c);}
     final Environment env=new Environment();
     final Array<ModelInstance> fixed=new Array<ModelInstance>(), active=new Array<ModelInstance>();
-    final Model box,sphere,cylinder;
+    final Model box,sphere,cylinder,globe;
+    final Texture concrete; boolean firstPerson;
     final Model adultMesh,babyMesh;
     final World w;
     final Vector3[] hands={new Vector3(),new Vector3()}; final boolean[] handKnown={false,false};
     static final Color CEMENT=Color.valueOf("A6A598"), RUST=Color.valueOf("7B4630"), DARK=Color.valueOf("343638"), WOOD=Color.valueOf("745745"), GLASS=Color.valueOf("536A6B"), CLOTH=Color.valueOf("35313A"), FUR=Color.valueOf("A75B2F"), FACE=Color.valueOf("634436"), GOLD=Color.valueOf("F2B756"), TEAL=Color.valueOf("58C9AD");
     Scene(World w){
-        this.w=w; ModelBuilder b=new ModelBuilder();long a=VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal;
+        this.w=w; ModelBuilder b=new ModelBuilder();long a=VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal|VertexAttributes.Usage.TextureCoordinates;
         box=b.createBox(1,1,1,new Material(),a);
         sphere=b.createSphere(1,1,1,12,10,new Material(),a);
         cylinder=b.createCylinder(1,1,1,10,new Material(),a);
+        globe=b.createSphere(1,1,1,48,32,new Material(),a);
+        Pixmap pixels=new Pixmap(64,64,Pixmap.Format.RGBA8888);java.util.Random noise=new java.util.Random(432);
+        for(int py=0;py<64;py++)for(int px=0;px<64;px++){float v=.63f+noise.nextFloat()*.35f;pixels.setColor(v,v,v*.96f,1);pixels.drawPixel(px,py);}
+        concrete=new Texture(pixels);pixels.dispose();concrete.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
         env.set(new ColorAttribute(ColorAttribute.AmbientLight,.50f,.43f,.36f,1));
         env.add(new DirectionalLight().set(1f,.79f,.48f,.15f,1f,.12f));
         env.add(new DirectionalLight().set(.24f,.34f,.45f,-1,-.2f,-.4f));
         adultMesh=load("adult");babyMesh=load("baby");
         build();
+        for(ModelInstance i:fixed)curve(i);
+        ModelInstance shell=shape(fixed,globe,Color.valueOf("4C5559"),World.SUN.x,World.SUN.y,World.SUN.z,2438,2438,2438);
+        for(Material mat:shell.materials){mat.set(IntAttribute.createCullFace(GL20.GL_FRONT));mat.set(ColorAttribute.createEmissive(Color.valueOf("1B2025")));}
+        ModelInstance sun=shape(fixed,globe,Color.valueOf("FFE9AF"),World.SUN.x,World.SUN.y,World.SUN.z,175,175,175);
+        for(Material mat:sun.materials)mat.set(ColorAttribute.createEmissive(Color.valueOf("FFF1C3")));
     }
     Model load(String id){
         try{if(Gdx.files.internal("models/"+id+".g3dj").exists())return new G3dModelLoader(new JsonReader()).loadModel(Gdx.files.internal("models/"+id+".g3dj"));}catch(Exception e){Gdx.app.log("assets","Proxy model: "+e.getMessage());}
@@ -41,7 +53,7 @@ final class Scene {
     }
     ModelInstance shape(Array<ModelInstance> dst,Model m,Color c,float x,float y,float z,float sx,float sy,float sz){
         ModelInstance i=new ModelInstance(m); i.transform.setToTranslation(x,y,z).scale(sx,sy,sz);
-        for(Material mat:i.materials)mat.set(ColorAttribute.createDiffuse(c));
+        for(Material mat:i.materials){mat.set(ColorAttribute.createDiffuse(c));if(c==CEMENT)mat.set(TextureAttribute.createDiffuse(concrete));}
         dst.add(i);return i;
     }
     void block(float x,float y,float z,float sx,float sy,float sz,Color c){shape(fixed,box,c,x,y,z,sx,sy,sz);}
@@ -50,6 +62,12 @@ final class Scene {
         Vector3 d=new Vector3(b).sub(a),m=new Vector3(a).add(b).scl(.5f);
         ModelInstance i=shape(dst,cylinder,c,m.x,m.y,m.z,thick,d.len(),thick);
         i.transform.setToTranslation(m).rotate(new Quaternion().setFromCross(Vector3.Y,d.nor())).scale(thick,a.dst(b),thick);
+    }
+    void curve(ModelInstance i){
+        Vector3 p=i.transform.getTranslation(new Vector3());
+        Quaternion q=Shell.orientation(p.x,p.z,new Quaternion());
+        Vector3 mapped=Shell.point(p,new Vector3());
+        i.transform.setTranslation(0,0,0);i.transform.mulLeft(new Matrix4().setToTranslation(mapped).rotate(q));
     }
     void build(){
         java.util.Random r=new java.util.Random(723);
@@ -105,8 +123,24 @@ final class Scene {
         for(int i=0;i<12;i++)orb(fixed,i%2==0?Color.valueOf("D68E37"):Color.valueOf("A74129"),new Vector3(36+(i%4)*.24f,1.44f,1.3f+(i/4)*.25f),.22f,.22f,.22f);
         block(30,1.42f,1.65f,.43f,.23f,.30f,DARK);block(30,1.57f,1.65f,.53f,.12f,.15f,DARK);
         for(int i=0;i<5;i++)orb(fixed,Color.valueOf("CEAA6D"),new Vector3(67.4f+i*.25f,1.44f,1.7f),.23f,.25f,.42f);
-        // Distant inner sun — actual illumination comes from below the shell.
-        orb(fixed,Color.valueOf("FFEAB5"),new Vector3(40,-160,0),34,34,34);
+        // Distant settlements on the other parts of the inner shell. No flat skybox.
+        for(int k=0;k<48;k++){
+            float lon=(r.nextFloat()-.5f)*World.RADIUS*6.0f,lat=(r.nextFloat()-.5f)*World.RADIUS*2.5f;
+            if(Math.abs(lon)<120&&Math.abs(lat)<120)continue;
+            for(int j=0;j<3;j++)block(lon+j*31,4,lat,25,27+r.nextFloat()*16,16,Color.valueOf("777D78"));
+        }
+        // Ironwork, exposed brick and objects in the family flat.
+        for(int k=0;k<14;k++){
+            block(10.4f+k*.31f,.70f,-2.56f,.045f,1.1f,.055f,RUST);
+            if(k%2==0)block(10.4f+k*.31f,1.2f,-2.56f,.30f,.055f,.055f,DARK);
+        }
+        for(int k=0;k<24;k++){float px=1.2f+(k%8)*.27f,py=2.3f+(k/8)*.18f;block(px+(k/8%2)*.12f,py,2.59f,.24f,.13f,.055f,Color.valueOf("98654D"));}
+        orb(fixed,Color.valueOf("D5D2BE"),new Vector3(4,1.16f,1.8f),.44f,.37f,.40f);
+        line(fixed,new Vector3(4,1.32f,1.66f),new Vector3(4,1.51f,1.83f),.045f,DARK);
+        line(fixed,new Vector3(3.9f,1.24f,1.8f),new Vector3(3.65f,1.47f,1.8f),.08f,DARK);
+        for(int k=0;k<6;k++)block(5.2f+k*.23f,.49f,1.45f,.07f,.08f,1.06f,Color.valueOf("D4A277"));
+        for(int k=0;k<3;k++){float bx=35+k*2;line(fixed,new Vector3(bx,.1f,2.08f),new Vector3(bx,2.3f,2.08f),.18f,WOOD);orb(fixed,Color.valueOf("6C7950"),new Vector3(bx,2.25f,2.08f),1.6f,.85f,.8f);}
+
     }
     /** Analytic two-bone limb, with an elbow/knee bend, rather than scaling a single rod. */
     Vector3 joint(Vector3 start,Vector3 end,float length,Vector3 bend){
@@ -123,9 +157,10 @@ final class Scene {
         orb(active,FACE,elbow,width,width,width);orb(active,attached?TEAL:FACE,hand,width*1.2f,width*.85f,width);
     }
     void proxy(Vector3 p,float scale,Color clothes,boolean player){
-        orb(active,clothes,new Vector3(p).add(0,.04f*scale,0),.76f*scale,1.0f*scale,.79f*scale);
+        if(!player||!firstPerson){orb(active,clothes,new Vector3(p).add(0,.04f*scale,0),.76f*scale,1.0f*scale,.79f*scale);
         orb(active,FUR,new Vector3(p).add(0,.63f*scale,0),.55f*scale,.56f*scale,.60f*scale);
         orb(active,FACE,new Vector3(p).add(.20f*scale,.62f*scale,0),.33f*scale,.33f*scale,.43f*scale);
+        }
         for(int s=0;s<2;s++){
             float z=s==0?-.47f:.47f;
             Vector3 shoulder=new Vector3(p).add(0,.28f*scale,z*scale);
@@ -136,15 +171,34 @@ final class Scene {
             if(player&&w.cargo[s])orb(active,GOLD,new Vector3(foot).add(.1f,0,0),.35f,.35f,.35f);
         }
     }
-    void npc(Model mesh,Vector3 p,float scale,Color clothes){
-        if(mesh==null){proxy(p,scale,clothes,false);return;}
+    ModelInstance npc(Model mesh,Vector3 p,float scale,Color clothes){
+        if(mesh==null){proxy(p,scale,clothes,false);return null;}
         ModelInstance i=new ModelInstance(mesh);
         i.transform.setToTranslation(p.x,p.y-.85f*scale,p.z).rotate(Vector3.Y,90).scale(scale,scale,scale);
         Node upper=i.getNode("upperarm_L"), lower=i.getNode("forearm_L"), head=i.getNode("head");
         if(upper!=null)upper.rotation.setFromAxis(Vector3.Z,6*MathUtils.sin(w.clock*1.4f));
         if(lower!=null)lower.rotation.setFromAxis(Vector3.X,9*MathUtils.sin(w.clock*1.4f));
         if(head!=null)head.rotation.setFromAxis(Vector3.Y,6*MathUtils.sin(w.clock*.9f));
-        i.calculateTransforms();active.add(i);
+        i.calculateTransforms();active.add(i);return i;
+    }
+    void player(){
+        if(adultMesh==null||firstPerson){proxy(w.body,1,CLOTH,true);return;}
+        ModelInstance i=new ModelInstance(adultMesh);
+        float yaw=90-MathUtils.atan2(w.facing.z,w.facing.x)*MathUtils.radiansToDegrees;
+        i.transform.setToTranslation(w.body.x,w.body.y-.95f,w.body.z).rotate(Vector3.Y,yaw);
+        i.calculateTransforms();
+        for(int s=0;s<2;s++){
+            String suffix=s==0?"_L":"_R";
+            float z=s==0?-.47f:.47f;
+            Vector3 hand=w.grip[s]!=null?new Vector3(w.grip[s].p):handKnown[s]?new Vector3(hands[s]):new Vector3(w.body).add(.55f,.7f,z);
+            Rig.aim(i,"upperarm"+suffix,"forearm"+suffix,"hand"+suffix,hand,new Vector3(-1,0,s==0?-1:1),1.65f);
+            float stride=w.grounded?.12f*MathUtils.sin(w.clock*7+s*MathUtils.PI):0;
+            Vector3 foot=new Vector3(w.body).add(.15f+stride,-.91f,z*.65f);
+            Rig.aim(i,"thigh"+suffix,"shin"+suffix,"foot"+suffix,foot,new Vector3(1,0,0),1);
+            if(w.cargo[s])orb(active,GOLD,new Vector3(foot).add(.10f,0,0),.32f,.32f,.32f);
+            if(w.grip[s]!=null)orb(active,TEAL,hand,.19f,.15f,.19f);
+        }
+        active.add(i);
     }
     void update(){
         active.clear();
@@ -158,20 +212,31 @@ final class Scene {
             boolean held=w.grip[0]==h||w.grip[1]==h;
             orb(active,held?TEAL:(w.body.dst(h.p)<World.REACH?GOLD:RUST),h.p,.22f,.16f,.22f);
         }
-        proxy(w.body,1,CLOTH,true);
+        player();
         // Suspended monorail trolley and floorless lift.
         shape(active,box,DARK,w.monorailX,3.83f,0,1.9f,.28f,1.35f);
         shape(active,box,RUST,w.monorailX,3.25f,0,1.65f,.17f,.95f);
         shape(active,box,CEMENT,25,w.liftY+.22f,0,1.8f,.22f,1.7f);
         for(float z:new float[]{-1,1})shape(active,box,RUST,25,w.liftY-.4f,z,.09f,1.2f,.09f);
-        npc(adultMesh,new Vector3(6,1.07f,1.7f),.85f,CLOTH);
-        npc(babyMesh,new Vector3(6.16f,1.52f,1.36f),.34f,FUR);
+        float sway=w.household.sleep<1?.055f*MathUtils.sin(w.clock*(w.taskIndex==1?4:1.4f)):0;
+        Vector3 mother=new Vector3(6+sway,1.07f,1.7f);
+        npc(adultMesh,mother,.85f,CLOTH);
+        Vector3 baby=new Vector3(mother).add(.30f,.32f,-.06f);
+        ModelInstance child=npc(babyMesh,baby,.34f,FUR);
+        if(child!=null)for(String s:new String[]{"_L","_R"}){
+            Vector3 grasp=new Vector3(mother).add(.18f,.36f,s.equals("_L")?-.19f:.19f);
+            Rig.aim(child,"upperarm"+s,"forearm"+s,"hand"+s,grasp,new Vector3(0,0,s.equals("_L")?-1:1),1.0f);
+        }
+        if(w.household.fuel>0)orb(active,Color.valueOf("FF9B40"),new Vector3(4,.55f,1.42f),.38f,.35f,.055f);
+        if(w.household.juice>0)shape(active,cylinder,Color.valueOf("9F3D35"),40,1.55f,1.65f,.25f,.35f,.25f);
+
         npc(adultMesh,new Vector3(27,1.07f,2.05f),.92f,CLOTH);
         if(!w.finished && w.training>=6){
-            World.Task t=w.current();float goal=w.cargo[0]||w.cargo[1]?t.delivery:t.pickup;
+            World.Task t=w.current();float goal=w.delivered>=t.count||w.cargo[0]||w.cargo[1]?t.delivery:t.pickup;
             orb(active,GOLD,new Vector3(goal,2.85f,0),.39f,.39f,.39f);
             orb(active,GOLD,new Vector3(t.pickup,1.18f,1.2f),.31f,.31f,.31f);
         }
+        for(ModelInstance i:active)curve(i);
     }
     void draw(Camera cam){
         batch.begin(cam);
@@ -179,5 +244,5 @@ final class Scene {
         for(ModelInstance i:active)batch.render(i,env);
         batch.end();
     }
-    void dispose(){batch.dispose();box.dispose();sphere.dispose();cylinder.dispose();if(adultMesh!=null)adultMesh.dispose();if(babyMesh!=null)babyMesh.dispose();}
+    void dispose(){batch.dispose();box.dispose();sphere.dispose();cylinder.dispose();globe.dispose();concrete.dispose();if(adultMesh!=null)adultMesh.dispose();if(babyMesh!=null)babyMesh.dispose();}
 }

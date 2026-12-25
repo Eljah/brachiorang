@@ -1,11 +1,11 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion><groupId>com.eljah</groupId><artifactId>brachiorang</artifactId><version>0.1.0-SNAPSHOT</version><packaging>pom</packaging>
   <name>BrachiOrang</name>
-  <properties><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><maven.compiler.release>8</maven.compiler.release><gdx.version>1.13.1</gdx.version><junit.version>4.13.2</junit.version><gwt.version>2.11.0</gwt.version><robovm.version>2.3.23</robovm.version></properties>
+  <properties><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><maven.compiler.release>8</maven.compiler.release><gdx.version>1.13.1</gdx.version><junit.version>4.13.2</junit.version><gwt.version>2.11.0</gwt.version><robovm.version>2.3.23</robovm.version><quest.enabled>false</quest.enabled></properties>
   <modules><module>core</module><module>desktop</module></modules>
   <build><pluginManagement><plugins>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-compiler-plugin</artifactId><version>3.13.0</version></plugin>
     <plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId><version>3.5.2</version></plugin>
   </plugins></pluginManagement></build>
-  <profiles><profile><id>web</id><modules><module>web</module></modules></profile><profile><id>android</id><modules><module>android</module></modules></profile><profile><id>ios</id><modules><module>ios</module></modules></profile></profiles>
+  <profiles><profile><id>web</id><modules><module>web</module></modules></profile><profile><id>android</id><modules><module>android</module></modules></profile><profile><id>quest</id><properties><quest.enabled>true</quest.enabled></properties><modules><module>android</module></modules></profile><profile><id>ios</id><modules><module>ios</module></modules></profile></profiles>
 </project>

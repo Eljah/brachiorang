@@ -37,6 +37,14 @@ jobs:
             echo '<p><a href="BrachiOrang-debug.apk">Android APK</a></p>' >> web/target/site/downloads/index.html
           fi
           touch web/target/site/.nojekyll
+      - name: Build Quest native APK for the site (optional)
+        continue-on-error: true
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018'
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          mvn -B -Pquest -pl android -am clean package
+          cp android/target/BrachiOrang-Quest2-debug.apk web/target/site/downloads/
+          echo '<p><a href="BrachiOrang-Quest2-debug.apk">Quest 2 OpenXR APK (experimental)</a></p>' >> web/target/site/downloads/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web/target/site

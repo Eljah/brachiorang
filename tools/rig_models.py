@@ -66,8 +66,12 @@ def node(n,parent):
  return dict(id=n,translation=rel(pivots[n],pivots[parent]) if parent else xyz(pivots[n]),children=[node(c,n) for c in children[n]])
 # Export indexed mesh with a vertex split per UV and normal seam.
 data=mesh.data;uv=data.uv_layers.active.data
-vertices=[];indices=[];lookup={}
+vertices=[];indices=[];cloth_indices=[];lookup={}
 for tri in data.loop_triangles:
+ center=sum((data.vertices[i].co for i in tri.vertices),Vector())/3
+ # Dark, sleeveless domestic clothing. Keep the face and long arms uncovered.
+ clothed=name=='adult' and abs(center.x)<.34 and -.69<center.z<.30
+ target_indices=cloth_indices if clothed else indices
  for loopid in tri.loops:
   loop=data.loops[loopid];i=loop.vertex_index;v=data.vertices[i]
   tex=uv[loopid].uv;n=loop.normal
@@ -75,7 +79,7 @@ for tri in data.loop_triangles:
   if key not in lookup:
    lookup[key]=len(lookup)
    wt=weights[i];vertices += xyz(v.co)+normal(n)+[round(tex.x,6),round(1-tex.y,6),wt[0][0],round(wt[0][1],6),wt[1][0],round(wt[1][1],6)]
-  indices.append(lookup[key])
+  target_indices.append(lookup[key])
 assert len(lookup)<65536
 texture=name+'.jpg'
 im=next((i for i in bpy.data.images if i.name.lower().startswith('diffuse')),None)
@@ -85,5 +89,9 @@ output={'version':[0,1],'id':name,
  'meshes':[{'attributes':['POSITION','NORMAL','TEXCOORD0','BLENDWEIGHT0','BLENDWEIGHT1'],'vertices':vertices,'parts':[{'id':'skin','type':'TRIANGLES','indices':indices}]}],
  'materials':[{'id':'fur','diffuse':[1,1,1],'textures':[{'id':'diffuse','filename':texture,'type':'DIFFUSE'}]}],
  'nodes':[node(n,None) for n in children[None]]+[{'id':'mesh','parts':[{'meshpartid':'skin','materialid':'fur','bones':[{'node':n,'translation':xyz(a)} for n,_,a,_ in bones]}]}]}
+if cloth_indices:
+ output['meshes'][0]['parts'].append({'id':'clothing','type':'TRIANGLES','indices':cloth_indices})
+ output['materials'].append({'id':'dark_clothes','diffuse':[.16,.14,.18]})
+ output['nodes'][-1]['parts'].append({'meshpartid':'clothing','materialid':'dark_clothes','bones':[{'node':n,'translation':xyz(a)} for n,_,a,_ in bones]})
 with open(os.path.join(dest,name+'.g3dj'),'w') as f:json.dump(output,f,separators=(',',':'))
 print(name,'vertices',len(lookup),'triangles',len(indices)//3,'bones',len(bones))

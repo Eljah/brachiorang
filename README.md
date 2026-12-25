@@ -7,12 +7,13 @@ inside the planet and light comes from below. Residents hang from rails, ceiling
 and cable cars. No violence or combat: the challenge is maintaining ordinary life.
 
 ## Play
-- Web / Quest WebXR: https://eljah.github.io/brachiorang/ (after Pages deploy).
+- Web / Quest WebXR: https://eljah.github.io/brachiorang/ (GitHub Pages).
 - Desktop: `mvn clean package`, then
   `java -jar desktop/target/brachiorang-desktop-0.1.0-SNAPSHOT.jar`.
 - Desktop artifact: `desktop/target/brachiorang-desktop-0.1.0-SNAPSHOT.jar`.
 - Android: `mvn -Pandroid package` with JDK 17, Android SDK 34 / build-tools 34.0.0,
   zip/unzip installed. Debug APK: `android/target/BrachiOrang-debug.apk`.
+- Quest 2 native (experimental): `mvn -Pquest -pl android -am clean package` with Android SDK 34 and NDK 27.2.12479018. Sideload `android/target/BrachiOrang-Quest2-debug.apk` using ADB.
 - Web: `mvn -Pweb package`; serve `web/target/site` with an HTTP server, HTTPS for XR.
 - iOS: macOS with Xcode and signing credentials, `mvn -Pios install` then from
   `ios`: `mvn robovm:iphone-sim` or `mvn robovm:create-ipa`.
@@ -34,7 +35,7 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 Gold means a reachable grip or active task marker, mint means attached. Foot cargo
 is independent. The tutorial gates the ten missions: feed and rock baby, laundry,
 firewood, pension and landline bill, apricots, pomegranate juice, distant bread via
-cablecar, water and railing repair. Every task uses a pickup and delivery location.
+cablecar, water and railing repair. Every task uses a pickup and delivery location; feeding, paying the bill, heating, juicing and repair additionally require repeated foot interactions. The baby responds to rocking, the stove heats and cools, and other chores alter household state.
 The training room has a floor; the outside gaps do not. Falling into the light ends
 the attempt (respawn at the last checkpoint).
 
@@ -42,17 +43,12 @@ the attempt (respawn at the last checkpoint).
 `core` contains one shared physics, mission and LibGDX rendering implementation.
 `desktop` uses LWJGL3; `web` uses GWT with a narrow JS bridge for WebXR, not a
 separate JavaScript game. Android uses the Android backend and SDK packaging invoked
-by Maven. iOS uses RoboVM. Native Quest OpenXR APK is not implemented: the
-immersive version is through Quest Browser. The normal Android APK is flat only.
+by Maven. iOS uses RoboVM. The experimental native Quest APK uses the Khronos OpenXR Android loader and a small JNI/C platform bridge for session management, stereo rendering and Touch controllers. Its game logic and rendering are the same Java/LibGDX core as WebXR. The normal Android APK is flat only. Native OpenXR requires verification on a real headset; iOS requires macOS/Xcode and device signing for installation.
 
 This is a first playable vertical slice rather than a finished art production.
-The local world is a tangent patch of a hollow sphere with radial gravity; the
-entire spherical planet is not built. The character meshes have 18-bone initial
-auto rigs; the player uses an analytic two-segment articulated proxy. Skin weights
-still need artist validation. Environment and furnishings use stylized geometry.
-The moving cablecar, rail trolley and floorless lift work as moving grips; detailed vehicles/rooms are
-planned in docs rather than claimed complete. Missions use simple interaction
-states, not bespoke simulations of feeding, juicing, etc.
+The world simulation uses a local spherical chart, mapped into the actual inside of a globe at render time, with the star at its center and distant settlements on the shell. One district is playable; the full planet is not traversable. The CC0 meshes have 18-bone auto rigs with two-segment skeletal IK for the third-person player and infant clinging pose; first-person views use articulated arm and leg proxies to keep the camera unobstructed. Dark clothing is a separate material region, not a tailored garment. Skin weights still need artist validation. Environment and furnishings use stylized worn concrete geometry. Cablecar, rail trolley and floorless lift have moving grips. Physics is a compliant mass/arm constraint approximation, not a complete rigid-body skeleton. Missions use stateful interactions rather than detailed object physics.
+
+Downloads: https://eljah.github.io/brachiorang/downloads/ . GitHub Actions builds and checks desktop, WebGL, Android, native Quest and iOS Java compilation; the macOS workflow separately attempts an unsigned IPA.
 
 See [game design](docs/DESIGN.md), [asset provenance](core/assets/models/README.md)
 and [Actions](https://github.com/Eljah/brachiorang/actions) for builds and their status.

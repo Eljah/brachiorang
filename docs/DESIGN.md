@@ -32,3 +32,22 @@ not yet been tested on Quest hardware. Stop if uncomfortable.
   spherical city horizon; richer cablecar station interactions.
 - Native Quest Android OpenXR backend and platform testing; iOS signing and testing.
 - Localized Georgian, Russian and Tatar dialogue and UI, with cultural review.
+
+
+## Implemented mechanics — second playable build
+
+The shell chart uses metres of longitude and latitude, with +Y outward.
+Rendering maps chart positions and orientations to a spherical shell around
+the actual central star. A fixed-step compliant mass simulation keeps each
+gripped shoulder within the arm-length limit while retaining speed on release.
+Physical XR controller movement displaces the body against independent fixed
+anchors; the desktop assist transfers one hand at a time. Grounded head-height
+changes move in the gaze direction. The two foot slots are separately occupied.
+Household states track feeding, sleep, the stove, laundry, pension/payment,
+fruit/juice, bread, water, and repairs. Crossing the gulf on the moving
+cablecar is required before buying bread. The household HUD shows current results.
+
+Native Quest is an experimental Maven profile: Android EGL/GLES3, OpenXR
+loader, per-eye swapchains, and action spaces for Touch controllers.
+The core stays Java; C is restricted to OpenXR/JNI. A real headset test is
+still required, particularly for lifecycle, tracking loss and comfort.

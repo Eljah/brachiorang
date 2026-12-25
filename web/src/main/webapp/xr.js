@@ -12,7 +12,7 @@ window.installBrachiXr = function(bridge) {
                 session=s;
                 try{
                     if(gl.makeXRCompatible)await gl.makeXRCompatible();
-                    s.updateRenderState({baseLayer:new window.XRWebGLLayer(s,gl)});
+                    s.updateRenderState({depthNear:.06,depthFar:3500,baseLayer:new window.XRWebGLLayer(s,gl)});
                     var ref;
                     try{ref=await s.requestReferenceSpace('local-floor');}catch(e){ref=await s.requestReferenceSpace('local');}
                     bridge.setXr(true);
