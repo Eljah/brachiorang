@@ -50,7 +50,7 @@ public final class WebLauncher extends GwtApplication {
             gl: graphics.@com.badlogic.gdx.backends.gwt.GwtGraphics::getContext()(),
             setXr: $entry(function(on){game.@com.eljah.brachiorang.BrachiOrang::setXr(Z)(on);}),
             update: $entry(function(dt,hx,hy,hz,dx,dy,dz){game.@com.eljah.brachiorang.BrachiOrang::xrUpdate(FFFFFFF)(dt,hx,hy,hz,dx,dy,dz);}),
-            hand: $entry(function(s,x,y,z,g,f,p){game.@com.eljah.brachiorang.BrachiOrang::xrHand(IFFFZZZ)(s,x,y,z,g,f,p);}),
+            hand: $entry(function(s,x,y,z,g,f,p){game.@com.eljah.brachiorang.BrachiOrang::xrHand(IFFFZZZ)(s,x,y,z,g,f,p);return game.@com.eljah.brachiorang.BrachiOrang::xrGripState(I)(s);}),
             restart: $entry(function(){game.@com.eljah.brachiorang.BrachiOrang::xrRestart()();}),
             eye: $entry(function(p,v,x,y,w,h){@com.eljah.brachiorang.web.WebLauncher::eye(Lcom/eljah/brachiorang/BrachiOrang;Lcom/google/gwt/core/client/JsArrayNumber;Lcom/google/gwt/core/client/JsArrayNumber;IIII)(game,p,v,x,y,w,h);})
         });

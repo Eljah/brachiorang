@@ -11,7 +11,9 @@ public final class BrachiOrang extends ApplicationAdapter {
     public final World world=new World();
     private Scene scene; private PerspectiveCamera cam; private SpriteBatch ui; private BitmapFont font;private ShapeRenderer shapes;
     private boolean xr=false,third=true,xrFrameDirty; private float yaw=0,pitch=-.12f,walkTimer=0,gaitOrigin=Float.NaN;
-    private final boolean[] held=new boolean[2]; private final Vector3[] tracked={new Vector3(),new Vector3()};
+    private final XrHands xrHands=new XrHands(world);
+    private float xrDt,xrHx,xrHy,xrHz;
+    private final boolean[] xrSeen=new boolean[2];
     private final Matrix4 xrWorld=new Matrix4(),xrInverse=new Matrix4();
     private int width,height;
     private int smokeFrames=-1; private boolean renderedFrame;
@@ -30,7 +32,7 @@ public final class BrachiOrang extends ApplicationAdapter {
             }
         });
     }
-    public void setXr(boolean enabled){xr=enabled;gaitOrigin=Float.NaN;held[0]=held[1]=false;scene.handKnown[0]=scene.handKnown[1]=false;scene.firstPerson=enabled||!third;world.clearPulls();}
+    public void setXr(boolean enabled){xr=enabled;gaitOrigin=Float.NaN;xrHands.begin();xrFrameDirty=false;scene.xrHands=enabled?xrHands:null;scene.handKnown[0]=scene.handKnown[1]=false;scene.firstPerson=enabled||!third;world.clearPulls();}
     public boolean isXr(){return xr;}
     public boolean isReady(){return renderedFrame;}
     private void action(int i){switch(i){case 0:world.swing(0);break;case 1:world.swing(1);break;case 2:world.releaseBoth();break;case 3:world.step(.18f,.1f);break;case 4:world.foot(0);break;case 5:world.foot(1);break;default:break;}}
@@ -62,21 +64,25 @@ public final class BrachiOrang extends ApplicationAdapter {
         world.facing.set(-dz,0,dx).nor();if(world.facing.isZero())world.facing.x=1;
         if(Float.isNaN(gaitOrigin))gaitOrigin=hy;
         if(Math.abs(hy-gaitOrigin)>.045f){world.step(Math.abs(hy-gaitOrigin),dt);gaitOrigin=hy;}
-        world.tick(dt);xrFrameDirty=true;
-        xrWorld.idt().translate(world.body.x,world.body.y+.58f-hy,world.body.z).rotate(Vector3.Y,-90).translate(-hx,0,-hz);
-        xrInverse.set(Shell.tangent(world.body.x,world.body.z,new Matrix4()).mul(xrWorld)).inv();
+        xrDt=dt;xrHx=hx;xrHy=hy;xrHz=hz;xrFrameDirty=true;xrSeen[0]=xrSeen[1]=false;
     }
     public void xrHand(int side,float x,float y,float z,boolean gripButton,boolean footButton,boolean footPressed){
-        if(!xr)return; tracked[side].set(x,y,z).mul(xrWorld);
-        Vector3 head=new Vector3(world.body).add(0,.58f,0);tracked[side].sub(head).scl(1.40f).add(head);scene.hands[side].set(tracked[side]);scene.handKnown[side]=true;
-        if(gripButton&&!held[side])world.grabAt(side,tracked[side]);
-        // A button toggles attachment, so a held rear arm never releases due to the other arm moving.
-        held[side]=gripButton;world.pull(side,tracked[side]);
-        if(footButton&&footPressed)world.foot(side);
+        if(!xr||side<0||side>1)return;
+        xrSeen[side]=true;
+        xrHands.sample(side,xrHx,xrHy,xrHz,x,y,z,gripButton,footButton&&footPressed);
     }
-    public void xrRestart(){world.respawn();}
+    public int xrGripState(int side){return xrHands.state(side);}
+    public void xrRestart(){world.respawn();xrHands.begin();}
     public void xrEye(float[] projection,float[] view,int x,int y,int w,int h){
-        if(xrFrameDirty){scene.firstPerson=true;scene.update();xrFrameDirty=false;}
+        if(xrFrameDirty){
+            for(int s=0;s<2;s++)if(!xrSeen[s])xrHands.missing(s);
+            world.tick(xrDt);
+            xrHands.refresh();
+            for(int s=0;s<2;s++){scene.handKnown[s]=xrHands.known[s];scene.hands[s].set(xrHands.palms[s]);}
+            xrWorld.idt().translate(world.body.x,world.body.y+.58f-xrHy,world.body.z).rotate(Vector3.Y,-90).translate(-xrHx,0,-xrHz);
+            xrInverse.set(Shell.tangent(world.body.x,world.body.z,new Matrix4()).mul(xrWorld)).inv();
+            scene.firstPerson=true;scene.update();xrFrameDirty=false;
+        }
         Gdx.gl.glViewport(x,y,w,h);
         cam.projection.set(projection);cam.view.set(view).mul(xrInverse);cam.combined.set(cam.projection).mul(cam.view);
         cam.invProjectionView.set(cam.combined).inv();cam.frustum.update(cam.invProjectionView);
@@ -87,12 +93,13 @@ public final class BrachiOrang extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Matrix4 panel=new Matrix4(inv).translate(-.9f,.38f,-1.7f).scale(.0017f,.0017f,.0017f);
         ui.setProjectionMatrix(cam.combined);ui.setTransformMatrix(panel);ui.begin();
-        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Squeeze side: toggle grip | Index: foot | Rock to walk",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
-        font.draw(ui,"LEFT "+(world.grip[0]!=null?"ATTACHED":"FREE")+"  |  RIGHT "+(world.grip[1]!=null?"ATTACHED":"FREE")+"  |  Stick click: restart",0,-144);
+        font.setColor(Color.WHITE);font.draw(ui,headline(),0,0);font.draw(ui,world.message,0,-28);font.draw(ui,"Hold side grip (WebXR: X/A also); release to let go",0,-58);font.draw(ui,goal(),0,-88);font.draw(ui,world.household.summary(),0,-116);
+        font.draw(ui,"L: "+xrHands.label(0)+"   R: "+xrHands.label(1),0,-144);
+        font.draw(ui,"Index: foot | Rock to walk | Stick click: restart",0,-172);
         ui.end();Gdx.gl.glEnable(GL20.GL_DEPTH_TEST);
     }
     String headline(){return world.finished?"DAY COMPLETE":world.lost?"FALLING TOWARD THE LIGHT — restart":world.training<6?"TRAINING "+(world.training+1)+"/6":world.current().title;}
-    String goal(){if(world.training<6){String[] s=xr?new String[]{"Side grip: grab with the free hand","Side grip: transfer rear hand","Both side grips: release above floor","Rock head height to walk","Index trigger: pick up bottle","Same trigger: put bottle down"}:new String[]{"Q / E: alternate hands","Q / E: transfer the other hand","SPACE: let go above the floor","W: walk by rocking","Z or X: pick up a bottle","Same foot: put it down"};return s[world.training];} if(world.finished)return "Everyday life continues.";World.Task t=world.current();if(world.delivered>=t.count)return "Use either foot at "+t.delivery+"m: "+t.use+"  "+world.work+"/"+t.operations;return (world.cargo[0]||world.cargo[1]?"Delivery "+t.delivery+"m: "+t.use:"Pick up "+t.item+" at "+t.pickup+"m")+"  ("+world.delivered+"/"+t.count+")";}
+    String goal(){if(world.training<6){String[] s=xr?new String[]{"Reach a lit hold; hold the side grip to grab","Keep one grip held; release and reach with the other","Release both grips above the floor","Rock head height to walk","Index trigger: pick up bottle","Same trigger: put bottle down"}:new String[]{"Q / E: alternate hands","Q / E: transfer the other hand","SPACE: let go above the floor","W: walk by rocking","Z or X: pick up a bottle","Same foot: put it down"};return s[world.training];} if(world.finished)return "Everyday life continues.";World.Task t=world.current();if(world.delivered>=t.count)return "Use either foot at "+t.delivery+"m: "+t.use+"  "+world.work+"/"+t.operations;return (world.cargo[0]||world.cargo[1]?"Delivery "+t.delivery+"m: "+t.use:"Pick up "+t.item+" at "+t.pickup+"m")+"  ("+world.delivered+"/"+t.count+")";}
     void hud(){
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);Matrix4 ortho=new Matrix4().setToOrtho2D(0,0,width,height);
         shapes.setProjectionMatrix(ortho);shapes.begin(ShapeRenderer.ShapeType.Filled);shapes.setColor(.065f,.08f,.09f,1);shapes.rect(0,height-138,width,138);shapes.rect(0,0,width,height*.12f);

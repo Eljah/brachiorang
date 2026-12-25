@@ -26,6 +26,8 @@ final class Scene {
     final Texture concrete; boolean firstPerson;
     final Model adultMesh,babyMesh;
     final World w;
+    XrHands xrHands;
+    static final Color LEFT_READY=Color.valueOf("FFB342"), RIGHT_READY=Color.valueOf("65C8FF");
     final Vector3[] hands={new Vector3(),new Vector3()}; final boolean[] handKnown={false,false};
     static final Color CEMENT=Color.valueOf("A6A598"), RUST=Color.valueOf("7B4630"), DARK=Color.valueOf("343638"), WOOD=Color.valueOf("745745"), GLASS=Color.valueOf("536A6B"), CLOTH=Color.valueOf("35313A"), FUR=Color.valueOf("A75B2F"), FACE=Color.valueOf("634436"), GOLD=Color.valueOf("F2B756"), TEAL=Color.valueOf("58C9AD");
     Scene(World w){
@@ -60,6 +62,10 @@ final class Scene {
     }
     void block(float x,float y,float z,float sx,float sy,float sz,Color c){shape(fixed,box,c,x,y,z,sx,sy,sz);}
     void orb(Array<ModelInstance> dst,Color c,Vector3 p,float sx,float sy,float sz){shape(dst,sphere,c,p.x,p.y,p.z,sx,sy,sz);}
+    void glow(Color c,Vector3 p,float size){
+        ModelInstance i=shape(active,sphere,c,p.x,p.y-.045f,p.z,size,size*.66f,size);
+        for(Material mat:i.materials)mat.set(ColorAttribute.createEmissive(c));
+    }
     void line(Array<ModelInstance> dst,Vector3 a,Vector3 b,float thick,Color c){
         Vector3 d=new Vector3(b).sub(a),m=new Vector3(a).add(b).scl(.5f);
         ModelInstance i=shape(dst,cylinder,c,m.x,m.y,m.z,thick,d.len(),thick);
@@ -182,8 +188,9 @@ final class Scene {
         for(int s=0;s<2;s++){
             float z=s==0?-.47f:.47f;
             Vector3 shoulder=new Vector3(p).add(0,.28f*scale,z*scale);
-            Vector3 hand=player&&w.grip[s]!=null?w.grip[s].p:player&&handKnown[s]?hands[s]:new Vector3(p).add(.52f*scale,(player?1.1f:-.5f)*scale,z*scale);
-            limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),player&&w.grip[s]!=null);
+            Vector3 hand=player&&w.grip[s]!=null&&(xrHands==null||!xrHands.assist[s])?w.grip[s].p:player&&handKnown[s]?hands[s]:new Vector3(p).add(.52f*scale,(player?1.1f:-.5f)*scale,z*scale);
+            limb(shoulder,hand,1.0f*scale,.24f*scale,new Vector3(-1,0,s==0?-1:1),player&&w.grip[s]!=null&&(xrHands==null||!xrHands.assist[s]));
+            if(player&&xrHands!=null&&xrHands.known[s]&&w.grip[s]!=null&&!xrHands.assist[s]&&hands[s].dst2(hand)>.10f)glow(s==0?LEFT_READY:RIGHT_READY,hands[s],.11f);
             Vector3 hip=new Vector3(p).add(0,-.33f*scale,z*.55f*scale),foot=new Vector3(p).add(.22f*scale,-.85f*scale,z*.65f*scale);
             limb(hip,foot,.38f*scale,.18f*scale,new Vector3(1,0,0),false);
             if(player&&w.cargo[s])item(new Vector3(foot).add(.1f,0,0),w.training<6?0:w.taskIndex);
@@ -228,7 +235,11 @@ final class Scene {
         for(World.Hold h:w.holds){
             if(Math.abs(h.p.x-w.body.x)>7)continue;
             boolean held=w.grip[0]==h||w.grip[1]==h;
-            orb(active,held?TEAL:(w.body.dst(h.p)<World.REACH?GOLD:RUST),h.p,.22f,.16f,.22f);
+            boolean left=xrHands!=null&&(w.grip[0]==null||xrHands.assist[0])&&xrHands.candidate[0]==h;
+            boolean right=xrHands!=null&&(w.grip[1]==null||xrHands.assist[1])&&xrHands.candidate[1]==h;
+            if(held)glow(TEAL,h.p,.31f);
+            else if(left||right)glow(left?LEFT_READY:RIGHT_READY,h.p,.39f);
+            else orb(active,w.body.dst(h.p)<World.REACH?GOLD:RUST,h.p,.22f,.16f,.22f);
         }
         player();
         // Suspended monorail trolley and floorless lift.

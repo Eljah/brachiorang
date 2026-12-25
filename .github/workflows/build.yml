@@ -19,6 +19,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y blender python3-numpy xvfb libgl1-mesa-dri
       - name: Build CC0 rigs
         run: bash tools/fetch-models.sh
+      - name: Quest WebXR input regression tests
+        run: node --test web/src/test/js/xr-input.test.js
       - name: Maven desktop and WebXR
         run: mvn -B -Pweb clean package
       - name: Desktop OpenGL smoke test

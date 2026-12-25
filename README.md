@@ -23,8 +23,8 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 ## Controls
 | Action | Desktop / mobile tap | WebXR (Quest touch controllers) |
 |---|---|---|
-| Reach / grip left and right | Q / E | left/right side grip, toggle |
-| Release both | Space | toggle both grips off |
+| Reach / grip left and right | Q / E | hold left/right side grip (WebXR: X/A also) |
+| Release both | Space | release both side grips |
 | Walk on a floor | W / tap WALK | gentle rhythmic head-height change |
 | Left/right foot item | Z / X | left/right index trigger |
 | Look | arrows / drag | head pose |
@@ -32,7 +32,7 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 | Camera | V | stereo head pose |
 | Restart | R | thumbstick click |
 
-Gold means a reachable grip or active task marker, mint means attached. Foot cargo
+Gold means a nearby grip or active task marker, mint means attached. In XR, a bright orange (left) or blue (right) marker identifies the precise candidate for that hand; the HUD shows the tracked grip button and attachment state. Hold the squeeze while approaching, keep it held while moving the other hand, and release to detach just that hand. Spawn support stays until the first physical grip catches. Quest WebXR also accepts X/A as an alternative to the side squeeze and pulses the controller on attachment when haptics are available. Foot cargo
 is independent. The tutorial gates the ten missions: feed and rock baby, laundry,
 firewood, pension and landline bill, apricots, pomegranate juice, distant bread via
 cablecar, water and railing repair. Every task uses a pickup and delivery location; feeding, paying the bill, heating, juicing and repair additionally require repeated foot interactions. The baby responds to rocking, the stove heats and cools, and other chores alter household state.

@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Local tangent frame on the interior shell: +Y is outward, -Y inward. */
 public final class World {
-    public static final float CEILING=3.65f, RADIUS=1200f, REACH=2.75f, BODY_HEIGHT=1.15f, ARM_LIMIT=2.05f;
+    public static final float CEILING=3.65f, RADIUS=1200f, REACH=2.75f, BODY_HEIGHT=1.15f, ARM_LIMIT=2.05f, XR_GRAB_RADIUS=.85f;
     public static final Vector3 SUN=new Vector3(0,-RADIUS,0);
     public static final class Hold {
         public final Vector3 p; public final int side; public final boolean moving; public final int vehicle;
@@ -64,7 +64,22 @@ public final class World {
         for(Hold h:holds){if(h.side!=hand)continue;float dd=h.p.dst2(target);if(dd<d&&h.p.dst(body)<REACH+.25f){best=h;d=dd;}}
         return best;
     }
-    /** Controller pose is in world space. Grip action toggles a fixed world-space attachment. */
+    /** Physical XR hands may reach either row; the other hand owns its own anchor. */
+    public Hold xrCandidate(int hand,Vector3 palm){
+        if(lost||finished)return null;
+        Hold best=null;float d=XR_GRAB_RADIUS*XR_GRAB_RADIUS;
+        for(Hold h:holds){
+            if(h==grip[1-hand])continue;
+            float dd=h.p.dst2(palm);
+            if(dd<d&&h.p.dst2(body)<(REACH+.25f)*(REACH+.25f)){best=h;d=dd;}
+        }
+        return best;
+    }
+    boolean attachXr(int hand,Hold hold){
+        if(hold==null||hold==grip[1-hand]||lost||finished)return false;
+        return latch(hand,hold);
+    }
+    /** Legacy non-XR toggle. XR uses independent level-triggered attachments. */
     public boolean grabAt(int hand,Vector3 target){
         if(lost||finished)return false;
         if(grip[hand]!=null){release(hand);return false;}
@@ -99,8 +114,9 @@ public final class World {
     /** Tracked controller displaces a hanging body relative to its fixed anchor. */
     public void pull(int hand,Vector3 tracked){
         pullActive[hand]=grip[hand]!=null;
-        if(pullActive[hand])pulls[hand].set(grip[hand].p).sub(tracked).limit(.85f);
+        if(pullActive[hand])pulls[hand].set(tracked).sub(body).limit(2.7f);
     }
+    public void stopPull(int hand){pullActive[hand]=false;}
     public void clearPulls(){pullActive[0]=pullActive[1]=false;}
     public void releaseBoth(){release(0);release(1);}
     /** Accessible desktop shortcut; XR users physically grip the gold holds. */
@@ -178,19 +194,21 @@ public final class World {
             return;
         }
         if(finished)return;
-        int n=0;float tx=0,ty=0;Vector3 mean=new Vector3(),pull=new Vector3();
-        for(int s=0;s<2;s++){Hold h=grip[s];if(h==null)continue;n++;mean.add(h.p);
+        int n=0;float tx=0,ty=0;Vector3 target=new Vector3();
+        for(int s=0;s<2;s++){Hold h=grip[s];if(h==null)continue;n++;
             if(h.vehicle==1){tx+=rideX-old;if(rideX>63)household.cableCrossed=true;}
             else if(h.vehicle==2)tx+=monorailX-oldRail;else if(h.vehicle==3)ty+=liftY-oldLift;
-            if(pullActive[s])pull.add(pulls[s]);
+            // A fixed anchor minus the physical controller's body-relative offset
+            // yields the desired body position. A backward hand stroke advances the torso.
+            if(pullActive[s])target.add(h.p.x-pulls[s].x,h.p.y-pulls[s].y,h.p.z-pulls[s].z);
+            else target.add(h.p.x,h.p.y-1.40f,h.p.z*.25f);
         }
         carrierVelocity.setZero();
         // Curvilinear chart: -Y always points radially to the star.
         velocity.y-=9.81f*dt;
         if(n>0){
             carrierVelocity.set(tx/n/dt,ty/n/dt,0);body.x+=tx/n;body.y+=ty/n;
-            mean.scl(1f/n);pull.scl(1f/n);
-            Vector3 target=new Vector3(mean.x,mean.y-1.40f,mean.z*.25f).mulAdd(pull,.80f);
+            target.scl(1f/n);
             // Compliant shoulder/hip mass: accelerate, damp, and preserve momentum on release.
             velocity.mulAdd(target.sub(body),28f*dt).scl((float)Math.exp(-4.3f*dt)).limit(5.5f);
             body.mulAdd(velocity,dt);
