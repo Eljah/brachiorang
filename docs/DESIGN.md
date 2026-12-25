@@ -12,8 +12,9 @@ Up (+Y in the local tangent frame) means toward the shell; gravity is
 9.81 m/s² toward a point at (0,-1200,0). The bright central source illuminates
 surfaces from below. Rooms have gravity-side floors; uncovered passages have
 only grips. A fixed grip stays in world space until the corresponding hand
-releases it. A transport grip moves with its vehicle. The body is pulled by compliant constraints toward the attached grips,
-retaining velocity on release and keeping independent hand state.
+releases it. A transport grip moves with its vehicle. Desktop/mobile assisted movement uses compliant constraints. XR uses a
+kinematic midpoint solver; see below. Both retain independent hand state
+and transition to gravity when the last hand releases.
 
 ## Tutorial
 1. Grab with the free hand, then transfer the rear hand.
@@ -36,10 +37,31 @@ not yet been tested on Quest hardware. Stop if uncomfortable.
 
 The shell chart uses metres of longitude and latitude, with +Y outward.
 Rendering maps chart positions and orientations to a spherical shell around
-the actual central star. A fixed-step compliant mass simulation keeps each
-gripped shoulder within the arm-length limit while retaining speed on release.
-Physical XR controller movement displaces the body against independent fixed
-anchors; the desktop assist transfers one hand at a time. Grounded head-height
+the actual central star. Desktop uses a fixed-step compliant mass simulation
+and a hand-transfer assist. XR uses a separate geometric solver, evaluated once
+per stereo frame after both controller samples:
+- One hand fixed at anchor A: free wrist F = A + S. The calibrated span S
+  changes by the free controller's displacement minus the attached controller's
+  displacement, in the room reference frame, scaled 1.8x for long arms.
+- The torso root B = (A + F)/2 - (0, 1.4m, 0); there is a 3.6m reach cap
+  and indoor floor clearance. If both grips are attached, their two actual
+  anchors define the midpoint and both wrists are immobile relative to their
+  anchors, regardless of real controller movement.
+- A new catch is resolved before release, allowing a same-frame handover.
+  After transfer, the span is recalibrated to the two virtual wrist positions
+  so releasing the rear hand alone does not teleport the body. Gravity
+  resumes only after the final grip releases.
+- Pose validity and grip/trigger input are independent. A hidden rear controller
+  contributes zero displacement until tracked again, but retains its attachment
+  until a known button release. A hidden free hand freezes its span and cannot
+  catch; the first recovered pose establishes a fresh motion baseline.
+- Index trigger or side squeeze hold a hand; X/A operate the left/right feet.
+  WebXR reads gamepad buttons and select/squeeze events, and ignores emulated
+  position for catches/motion. Native OpenXR checks POSITION_TRACKED separately
+  from action state. A headset without rear optical coverage cannot measure
+  unobserved rear-hand motion precisely.
+
+Grounded head-height
 changes move in the gaze direction. The two foot slots are separately occupied.
 Household states track feeding, sleep, the stove, laundry, pension/payment,
 fruit/juice, bread, water, and repairs. Crossing the gulf on the moving

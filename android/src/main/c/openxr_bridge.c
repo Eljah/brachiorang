@@ -22,10 +22,10 @@ static XrSession session=XR_NULL_HANDLE;
 static XrSystemId systemId=XR_NULL_SYSTEM_ID;
 static XrSpace local=XR_NULL_HANDLE, viewSpace=XR_NULL_HANDLE, handSpace[2];
 static XrActionSet actionSet=XR_NULL_HANDLE;
-static XrAction poseAction=XR_NULL_HANDLE, gripAction=XR_NULL_HANDLE, toeAction=XR_NULL_HANDLE, restartAction=XR_NULL_HANDLE;
+static XrAction poseAction=XR_NULL_HANDLE, gripAction=XR_NULL_HANDLE, triggerAction=XR_NULL_HANDLE, toeAction=XR_NULL_HANDLE, restartAction=XR_NULL_HANDLE;
 static XrPath handPath[2];
 static Eye eyes[EYES];
-static int running, ready, oldToe[2], oldRestart;
+static int running, ready, oldToe[2], oldGrip[2], oldRestart;
 static XrTime lastTime;
 static jobject activityRef;
 static JavaVM *vm;
@@ -40,10 +40,10 @@ static void shutdown(JNIEnv *env){
     if(local)xrDestroySpace(local);local=XR_NULL_HANDLE;
     if(session)xrDestroySession(session);session=XR_NULL_HANDLE;
     if(actionSet)xrDestroyActionSet(actionSet);actionSet=XR_NULL_HANDLE;
-    poseAction=gripAction=toeAction=restartAction=XR_NULL_HANDLE;
+    poseAction=gripAction=triggerAction=toeAction=restartAction=XR_NULL_HANDLE;
     if(instance)xrDestroyInstance(instance);instance=XR_NULL_HANDLE;
     if(activityRef)(*env)->DeleteGlobalRef(env,activityRef);activityRef=NULL;
-    running=ready=oldRestart=oldToe[0]=oldToe[1]=0;lastTime=0;
+    running=ready=oldRestart=oldToe[0]=oldToe[1]=oldGrip[0]=oldGrip[1]=0;lastTime=0;
 }
 static int action(XrActionType type,const char *name,const char *label,XrAction *out){
     XrActionCreateInfo a={XR_TYPE_ACTION_CREATE_INFO};
@@ -53,13 +53,16 @@ static int action(XrActionType type,const char *name,const char *label,XrAction 
 }
 static int bindings(void){
     XrPath profile;TRY(xrStringToPath(instance,"/interaction_profiles/oculus/touch_controller",&profile));
-    XrActionSuggestedBinding b[8];int j=0;const char *side[]={"left","right"};
+    XrActionSuggestedBinding b[10];int j=0;const char *side[]={"left","right"};
     const char *components[]={"grip/pose","squeeze/value","trigger/value","thumbstick/click"};
-    XrAction a[]={poseAction,gripAction,toeAction,restartAction};
+    XrAction a[]={poseAction,gripAction,triggerAction,restartAction};
     for(int i=0;i<2;i++)for(int k=0;k<4;k++){
         char path[128];snprintf(path,sizeof path,"/user/hand/%s/input/%s",side[i],components[k]);
         TRY(xrStringToPath(instance,path,&b[j].binding));b[j++].action=a[k];
     }
+    // Lower face buttons are the feet, leaving both physical triggers for hands.
+    TRY(xrStringToPath(instance,"/user/hand/left/input/x/click",&b[j].binding));b[j++].action=toeAction;
+    TRY(xrStringToPath(instance,"/user/hand/right/input/a/click",&b[j].binding));b[j++].action=toeAction;
     XrInteractionProfileSuggestedBinding s={XR_TYPE_INTERACTION_PROFILE_SUGGESTED_BINDING};
     s.interactionProfile=profile;s.countSuggestedBindings=j;s.suggestedBindings=b;
     TRY(xrSuggestInteractionProfileBindings(instance,&s));return 1;
@@ -98,7 +101,8 @@ JNIEXPORT jboolean JNICALL Java_com_eljah_brachiorang_android_QuestLauncher_nati
     TRY(xrCreateActionSet(instance,&as,&actionSet));
     if(!action(XR_ACTION_TYPE_POSE_INPUT,"hand_pose","Hand pose",&poseAction)||
        !action(XR_ACTION_TYPE_FLOAT_INPUT,"hand_grip","Attach hand",&gripAction)||
-       !action(XR_ACTION_TYPE_FLOAT_INPUT,"foot_grip","Foot grab",&toeAction)||
+       !action(XR_ACTION_TYPE_FLOAT_INPUT,"hand_trigger","Attach hand (index)",&triggerAction)||
+       !action(XR_ACTION_TYPE_BOOLEAN_INPUT,"foot_grip","Foot grab",&toeAction)||
        !action(XR_ACTION_TYPE_BOOLEAN_INPUT,"restart","Restart",&restartAction)||!bindings())goto fail;
     XrSessionActionSetsAttachInfo attach={XR_TYPE_SESSION_ACTION_SETS_ATTACH_INFO};attach.countActionSets=1;attach.actionSets=&actionSet;TRY(xrAttachSessionActionSets(session,&attach));
     for(int i=0;i<2;i++){XrActionSpaceCreateInfo ac={XR_TYPE_ACTION_SPACE_CREATE_INFO};ac.action=poseAction;ac.subactionPath=handPath[i];ac.poseInActionSpace=identityPose();TRY(xrCreateActionSpace(session,&ac,&handSpace[i]));}
@@ -137,9 +141,9 @@ static int events(void){
     }
     return result==XR_EVENT_UNAVAILABLE?0:-1;
 }
-static float actionFloat(XrAction action,int i){
+static float actionFloat(XrAction action,int i,int *known){
     XrActionStateGetInfo g={XR_TYPE_ACTION_STATE_GET_INFO};g.action=action;g.subactionPath=handPath[i];XrActionStateFloat st={XR_TYPE_ACTION_STATE_FLOAT};
-    return XR_SUCCEEDED(xrGetActionStateFloat(session,&g,&st))&&st.isActive?st.currentState:0;
+    *known=XR_SUCCEEDED(xrGetActionStateFloat(session,&g,&st))&&st.isActive;return *known?st.currentState:0;
 }
 static int actionBool(XrAction action,int i){
     XrActionStateGetInfo g={XR_TYPE_ACTION_STATE_GET_INFO};g.action=action;g.subactionPath=handPath[i];XrActionStateBoolean st={XR_TYPE_ACTION_STATE_BOOLEAN};
@@ -163,7 +167,7 @@ JNIEXPORT jint JNICALL Java_com_eljah_brachiorang_android_QuestLauncher_nativeFr
     (void)cls;if(!ready||events()<0)return -1;if(!running)return 0;
     jclass gameClass=(*env)->GetObjectClass(env,game);
     jmethodID update=(*env)->GetMethodID(env,gameClass,"xrUpdate","(FFFFFFF)V");
-    jmethodID hand=(*env)->GetMethodID(env,gameClass,"xrHand","(IFFFZZZ)V");
+    jmethodID hand=(*env)->GetMethodID(env,gameClass,"xrHand","(IFFFZZZZ)V");
     jmethodID restart=(*env)->GetMethodID(env,gameClass,"xrRestart","()V");
     jmethodID eye=(*env)->GetMethodID(env,gameClass,"xrEye","([F[FIIII)V");
     if(!update||!hand||!restart||!eye)return -1;
@@ -187,9 +191,17 @@ JNIEXPORT jint JNICALL Java_com_eljah_brachiorang_android_QuestLauncher_nativeFr
         if(XR_SUCCEEDED(xrSyncActions(session,&sync))){
             int reset=0;
             for(int i=0;i<2;i++){
-                XrSpaceLocation h={XR_TYPE_SPACE_LOCATION};int toe=actionFloat(toeAction,i)>.55f;
-                if(XR_SUCCEEDED(xrLocateSpace(handSpace[i],local,fs.predictedDisplayTime,&h))&&valid(&h))
-                    (*env)->CallVoidMethod(env,game,hand,i,h.pose.position.x,h.pose.position.y,h.pose.position.z,(jboolean)(actionFloat(gripAction,i)>.55f),(jboolean)toe,(jboolean)(toe&&!oldToe[i]));
+                XrSpaceLocation h={XR_TYPE_SPACE_LOCATION};int toe=actionBool(toeAction,i),squeezeKnown,triggerKnown;
+                float squeeze=actionFloat(gripAction,i,&squeezeKnown),trigger=actionFloat(triggerAction,i,&triggerKnown);
+                int buttonsKnown=squeezeKnown||triggerKnown;
+                int grip=squeeze>(oldGrip[i]?.30f:.45f)||trigger>.55f;
+                if(buttonsKnown)oldGrip[i]=grip;
+                // Position must be tracked, not merely predicted/valid; buttons
+                // are still sent when the controller is occluded.
+                int tracked=XR_SUCCEEDED(xrLocateSpace(handSpace[i],local,fs.predictedDisplayTime,&h))&&valid(&h)&&
+                    (h.locationFlags&XR_SPACE_LOCATION_POSITION_TRACKED_BIT);
+                (*env)->CallVoidMethod(env,game,hand,i,tracked?h.pose.position.x:0.f,tracked?h.pose.position.y:0.f,tracked?h.pose.position.z:0.f,
+                    (jboolean)tracked,(jboolean)buttonsKnown,(jboolean)grip,(jboolean)(toe&&!oldToe[i]));
                 oldToe[i]=toe;reset|=actionBool(restartAction,i);
             }
             if(reset&&!oldRestart)(*env)->CallVoidMethod(env,game,restart);oldRestart=reset;

@@ -2,59 +2,135 @@ package com.eljah.brachiorang;
 
 import com.badlogic.gdx.math.Vector3;
 
-/** Shared physical hand input for browser WebXR and native OpenXR. */
+/**
+ * Kinematic brachiation, shared by WebXR and OpenXR.
+ *
+ * One fixed hand: freePalm = anchor + calibrated hand span. Body is the
+ * midpoint of the two palms, lowered by the torso's hanging distance.
+ * Two fixed hands: both anchors define the midpoint. No pulling spring.
+ *
+ * Span increments are measured in the tracking reference space (not
+ * relative to the head). Only consecutive reliable poses contribute.
+ * Losing sight of the supporting hand freezes its contribution, never
+ * its button or the virtual anchor. Recovery does not teleport the body.
+ */
 public final class XrHands {
-    public static final float ARM_SCALE=1.8f;
+    public static final float ARM_SCALE=1.8f, HANG_DROP=1.40f, MAX_SPAN=3.60f;
     final World world;
     final boolean[] down=new boolean[2], known=new boolean[2], assist=new boolean[2];
-    final Vector3[] offsets={new Vector3(),new Vector3()}, palms={new Vector3(),new Vector3()};
+    final boolean[] previousKnown=new boolean[2], havePose=new boolean[2], inputKnown=new boolean[2], foot=new boolean[2];
+    final Vector3[] measured={new Vector3(),new Vector3()}, delta={new Vector3(),new Vector3()}, palms={new Vector3(),new Vector3()};
+    final Vector3 head=new Vector3(), span=new Vector3(), previousBody=new Vector3();
     final World.Hold[] candidate=new World.Hold[2];
+    private int spanAnchor=-1;
 
     public XrHands(World world){this.world=world;begin();}
     /** A respawn/desktop attachment is temporary support until a real grip catches. */
     public void begin(){
-        world.clearPulls();
-        for(int s=0;s<2;s++){down[s]=known[s]=false;assist[s]=world.grip[s]!=null;candidate[s]=null;}
-    }
-    /** The reference-space forward (-Z) points along the district (+X). */
-    public static Vector3 offset(float hx,float hy,float hz,float x,float y,float z,Vector3 out){
-        return out.set(-(z-hz)*ARM_SCALE,.58f+(y-hy)*ARM_SCALE,(x-hx)*ARM_SCALE);
-    }
-    public int sample(int side,float hx,float hy,float hz,float x,float y,float z,boolean pressed,boolean footPressed){
-        known[side]=true;
-        offset(hx,hy,hz,x,y,z,offsets[side]);
-        palms[side].set(world.body).add(offsets[side]);
-        candidate[side]=world.xrCandidate(side,palms[side]);
-        if(pressed){
-            // Level-triggered: squeezing before reaching must work on a later frame.
-            if((world.grip[side]==null||assist[side])&&world.attachXr(side,candidate[side])){
-                assist[side]=false;
-                // Never let go of a controller-owned anchor. Only remove spawn support.
-                int other=1-side;
-                if(assist[other]){world.release(other);assist[other]=false;}
-            }
-        }else if(down[side]&&!assist[side])world.release(side);
-        down[side]=pressed;
-        if(pressed&&!assist[side]&&world.grip[side]!=null)world.pull(side,palms[side]);
-        else world.stopPull(side);
-        if(footPressed)world.foot(side);
-        return state(side);
-    }
-    /** Absent/occluded controller: keep its fixed anchor, but do not pull on a stale pose. */
-    public void missing(int side){known[side]=false;candidate[side]=null;world.stopPull(side);}
-    /** Rebase visual palms after physics has moved the body. */
-    public void refresh(){
-        for(int s=0;s<2;s++)if(known[s]){
-            palms[s].set(world.body).add(offsets[s]);
-            candidate[s]=world.xrCandidate(s,palms[s]);
+        spanAnchor=-1;span.setZero();
+        for(int s=0;s<2;s++){
+            down[s]=known[s]=previousKnown[s]=havePose[s]=inputKnown[s]=foot[s]=false;
+            assist[s]=world.grip[s]!=null;candidate[s]=null;delta[s].setZero();
         }
     }
+    private static Vector3 chart(float x,float y,float z,Vector3 out){
+        return out.set(-z*ARM_SCALE,y*ARM_SCALE,x*ARM_SCALE);
+    }
+    public void beginFrame(float hx,float hy,float hz){
+        chart(hx,hy,hz,head);
+        for(int s=0;s<2;s++){
+            previousKnown[s]=known[s];known[s]=inputKnown[s]=foot[s]=false;delta[s].setZero();
+        }
+    }
+    private static boolean finite(float f){return !Float.isNaN(f)&&!Float.isInfinite(f);}
+    /** Positions and digital input are independent: a blind controller can still release. */
+    public void sample(int side,float x,float y,float z,boolean tracked,boolean buttonsKnown,boolean pressed,boolean footPressed){
+        inputKnown[side]=buttonsKnown;
+        if(buttonsKnown)down[side]=pressed;
+        foot[side]=footPressed;
+        if(tracked&&finite(x)&&finite(y)&&finite(z)){
+            Vector3 pose=chart(x,y,z,new Vector3());
+            if(previousKnown[side])delta[side].set(pose).sub(measured[side]);
+            measured[side].set(pose);known[side]=havePose[side]=true;
+        }
+    }
+    private boolean fixed(int s){return world.grip[s]!=null&&!assist[s];}
+    private int anchor(){return fixed(0)?(fixed(1)?2:0):(fixed(1)?1:-1);}
+    private void freePalm(int s){
+        if(havePose[s])palms[s].set(measured[s]).sub(head).add(world.body).add(0,.58f,0);
+        else palms[s].set(world.body).add(.52f,1.10f,s==0?-.47f:.47f);
+    }
+    private void midpoint(){
+        world.body.set(palms[0]).add(palms[1]).scl(.5f).add(0,-HANG_DROP,0);
+        if(world.floorAt(world.body.x,world.body.z))world.body.y=Math.max(World.BODY_HEIGHT,world.body.y);
+        world.grounded=false;
+    }
+    private void solve(int a,boolean applyMotion){
+        if(a<0){
+            for(int s=0;s<2;s++)freePalm(s);
+            spanAnchor=-1;
+        }else if(a==2){
+            for(int s=0;s<2;s++)palms[s].set(world.grip[s].p);
+            spanAnchor=-1;midpoint();
+        }else{
+            int free=1-a;
+            // Recalibrate on handover, using the two CURRENT virtual palms;
+            // the released wrist starts where its old anchor was, not at a
+            // new position dictated by a slightly different physical span.
+            if(spanAnchor!=a){
+                span.set(palms[free]).sub(world.grip[a].p);
+                spanAnchor=a;
+            }else if(applyMotion&&known[free]){
+                span.add(delta[free]).sub(delta[a]);
+            }
+            palms[a].set(world.grip[a].p);
+            palms[free].set(span).limit(MAX_SPAN).add(palms[a]);
+            midpoint();
+        }
+    }
+    private void candidates(){
+        for(int s=0;s<2;s++)candidate[s]=known[s]&&!fixed(s)?world.xrCandidate(s,palms[s]):null;
+    }
+    /** Evaluate BOTH controllers in one frame, catch before release, then update both eyes. */
+    public void finish(float dt){
+        int before=anchor();
+        previousBody.set(world.body);
+        world.tick(dt,before>=0);
+        if(world.lost||world.finished){if(before<0)solve(before,false);candidates();return;}
+        solve(before,true);candidates();
+        for(int s=0;s<2;s++){
+            if(!fixed(s)&&known[s]&&inputKnown[s]&&down[s]&&world.attachXr(s,candidate[s])){
+                assist[s]=false;
+                palms[s].set(world.grip[s].p);
+                int other=1-s;
+                if(assist[other]){world.release(other);assist[other]=false;}
+                // A second grab can never take the very same anchor.
+                if(candidate[other]==world.grip[s])candidate[other]=null;
+            }
+        }
+        // Resolve the new geometry before releasing anything: the new front
+        // anchor stays fixed and the old hand can be released in this frame.
+        int caught=anchor();
+        if(caught>=0)solve(caught,false);
+        if(caught>=0){
+            // Frame velocity is used only when the last hand lets go. The
+            // transport velocity is added by World.release(), not twice.
+            if(dt>0)world.xrVelocity(previousBody,dt);
+        }
+        for(int s=0;s<2;s++)if(fixed(s)&&inputKnown[s]&&!down[s])world.release(s);
+        int after=anchor();
+        if(after>=0)solve(after,false);
+        else if(caught>=0){spanAnchor=-1;} // never move the body on last release
+        candidates();
+        for(int s=0;s<2;s++)if(foot[s])world.foot(s);
+    }
+    public boolean visible(int side){return fixed(side)||known[side]||(anchor()>=0&&havePose[side]);}
     public int state(int side){
-        if(world.grip[side]!=null&&!assist[side])return 2;
+        if(fixed(side))return 2;
         return known[side]&&candidate[side]!=null?1:0;
     }
     public String label(int side){
-        String state=!known[side]?"NO TRACKING":world.grip[side]!=null&&!assist[side]?"ATTACHED":candidate[side]!=null?"IN REACH":assist[side]?"START SUPPORT":"FREE";
-        return state+" / "+(down[side]?"GRIP ON":"GRIP OFF");
+        String state=fixed(side)?"ATTACHED":candidate[side]!=null?"IN REACH":assist[side]?"START SUPPORT":"FREE";
+        return state+" / "+(down[side]?"GRIP ON":"GRIP OFF")+(known[side]?"":" / OCCLUDED")+(inputKnown[side]?"":" / NO INPUT");
     }
 }

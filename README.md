@@ -23,16 +23,16 @@ and cable cars. No violence or combat: the challenge is maintaining ordinary lif
 ## Controls
 | Action | Desktop / mobile tap | WebXR (Quest touch controllers) |
 |---|---|---|
-| Reach / grip left and right | Q / E | hold left/right side grip (WebXR: X/A also) |
-| Release both | Space | release both side grips |
+| Reach / grip left and right | Q / E | hold left/right index trigger or side grip |
+| Release both | Space | release both hand buttons |
 | Walk on a floor | W / tap WALK | gentle rhythmic head-height change |
-| Left/right foot item | Z / X | left/right index trigger |
+| Left/right foot item | Z / X | X (left) / A (right) |
 | Look | arrows / drag | head pose |
 | Board nearby transport | T | grip the vehicle handles |
 | Camera | V | stereo head pose |
 | Restart | R | thumbstick click |
 
-Gold means a nearby grip or active task marker, mint means attached. In XR, a bright orange (left) or blue (right) marker identifies the precise candidate for that hand; the HUD shows the tracked grip button and attachment state. Hold the squeeze while approaching, keep it held while moving the other hand, and release to detach just that hand. Spawn support stays until the first physical grip catches. Quest WebXR also accepts X/A as an alternative to the side squeeze and pulses the controller on attachment when haptics are available. Foot cargo
+Gold means a nearby grip or active task marker, mint means attached. In XR, a bright orange (left) or blue (right) marker identifies the precise candidate for that hand; the HUD shows the tracked grip button and attachment state. Hold the index trigger or side squeeze while approaching; keep the rear grip held while extending the free hand. Its virtual wrist follows the change in separation between the two controllers, and the torso moves to the midpoint of the virtual wrists (1.4 m below, with floor clearance). Once the front hand catches, release the rear; both wrists remain fixed while both buttons are held. This is a geometric solver, not a delayed pulling spring. Spawn support stays until the first physical grip catches. A rear hand that goes out of optical view keeps its last reliable pose contribution and world anchor; button input is still processed if available. If tracking resumes, the first recovered pose is rebaselined rather than causing a jump. A lost free hand cannot catch until tracked again. Quest WebXR pulses the controller on attachment when haptics are available. Foot cargo
 is independent. The tutorial gates the ten missions: feed and rock baby, laundry,
 firewood, pension and landline bill, apricots, pomegranate juice, distant bread via
 cablecar, water and railing repair. Every task uses a pickup and delivery location; feeding, paying the bill, heating, juicing and repair additionally require repeated foot interactions. The baby responds to rocking, the stove heats and cools, and other chores alter household state.
@@ -46,7 +46,7 @@ separate JavaScript game. Android uses the Android backend and SDK packaging inv
 by Maven. iOS uses RoboVM. The experimental native Quest APK uses the Khronos OpenXR Android loader and a small JNI/C platform bridge for session management, stereo rendering and Touch controllers. Its game logic and rendering are the same Java/LibGDX core as WebXR. The normal Android APK is flat only. Native OpenXR requires verification on a real headset; iOS requires macOS/Xcode and device signing for installation.
 
 This is a first playable vertical slice rather than a finished art production.
-The world simulation uses a local spherical chart, mapped into the actual inside of a globe at render time, with the star at its center and distant settlements on the shell. One district is playable; the full planet is not traversable. The CC0 meshes have 18-bone auto rigs with two-segment skeletal IK for the third-person player and infant clinging pose; first-person views use articulated arm and leg proxies to keep the camera unobstructed. Dark clothing is a separate material region, not a tailored garment. Skin weights still need artist validation. Environment and furnishings use stylized worn concrete geometry. Cablecar, rail trolley and floorless lift have moving grips. Physics is a compliant mass/arm constraint approximation, not a complete rigid-body skeleton. Missions use stateful interactions rather than detailed object physics.
+The world simulation uses a local spherical chart, mapped into the actual inside of a globe at render time, with the star at its center and distant settlements on the shell. One district is playable; the full planet is not traversable. The CC0 meshes have 18-bone auto rigs with two-segment skeletal IK for the third-person player and infant clinging pose; first-person views use articulated arm and leg proxies to keep the camera unobstructed. Dark clothing is a separate material region, not a tailored garment. Skin weights still need artist validation. Environment and furnishings use stylized worn concrete geometry. Cablecar, rail trolley and floorless lift have moving grips. Non-XR hanging physics is a compliant mass/arm constraint approximation; XR uses the independent fixed-anchor wrist-midpoint solver. Neither is a complete rigid-body skeleton. Missions use stateful interactions rather than detailed object physics.
 
 Downloads: https://eljah.github.io/brachiorang/downloads/ . GitHub Actions builds and checks desktop, WebGL, Android, native Quest and iOS Java compilation; the macOS workflow separately attempts an unsigned IPA.
 

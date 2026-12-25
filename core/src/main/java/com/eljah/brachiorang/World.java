@@ -42,8 +42,6 @@ public final class World {
     private final Vector3 checkpoint=new Vector3(1,2,0);
     private int lastHand=-1;
     private final Vector3 carrierVelocity=new Vector3();
-    private final Vector3[] pulls={new Vector3(),new Vector3()};
-    private final boolean[] pullActive={false,false};
     public World(){
         for(int i=0;i<=74;i++){
             float x=i*1.15f; if(x>47.1f && x<65.1f)continue;
@@ -56,7 +54,7 @@ public final class World {
         for(int s=0;s<2;s++)holds.add(new Hold(rideX,CEILING,s==0?-.56f:.56f,s,true));
         respawn();
     }
-    public void respawn(){body.set(checkpoint);velocity.setZero();carrierVelocity.setZero();pullActive[0]=pullActive[1]=false;lost=false;grounded=false;grip[0]=nearest(0,new Vector3(body.x,CEILING,-.56f),3);grip[1]=null;message="Find a hold, then transfer the other hand.";}
+    public void respawn(){body.set(checkpoint);velocity.setZero();carrierVelocity.setZero();lost=false;grounded=false;grip[0]=nearest(0,new Vector3(body.x,CEILING,-.56f),3);grip[1]=null;message="Find a hold, then transfer the other hand.";}
     public Zone roomAt(float x){for(Zone z:rooms)if(x>=z.start && x<=z.end)return z;return null;}
     public boolean floorAt(float x,float z){return roomAt(x)!=null&&Math.abs(z)<2.7f;}
     public Hold nearest(int hand,Vector3 target,float tolerance){
@@ -102,22 +100,19 @@ public final class World {
     private boolean latch(int hand,Hold h){
         grip[hand]=h;grounded=false;
         if(lastHand!=hand && training<2){training++; lastHand=hand;}
-        if(training==2)message="Good! Release both hands inside this room (Space).";
+        if(training==2)message="Good! Release both hands inside this room.";
         else message=(hand==0?"Left":"Right")+" hand attached.";
         return true;
     }
     public void release(int hand){
         if(grip[hand]==null)return;
-        grip[hand]=null;pullActive[hand]=false;
+        grip[hand]=null;
         if(grip[1-hand]==null)velocity.add(carrierVelocity);
     }
-    /** Tracked controller displaces a hanging body relative to its fixed anchor. */
-    public void pull(int hand,Vector3 tracked){
-        pullActive[hand]=grip[hand]!=null;
-        if(pullActive[hand])pulls[hand].set(tracked).sub(body).limit(2.7f);
+    /** Used on the last XR release; remove carrier velocity because release adds it. */
+    void xrVelocity(Vector3 from,float dt){
+        velocity.set(body).sub(from).scl(1f/Math.max(dt,.001f)).sub(carrierVelocity).limit(5.5f);
     }
-    public void stopPull(int hand){pullActive[hand]=false;}
-    public void clearPulls(){pullActive[0]=pullActive[1]=false;}
     public void releaseBoth(){release(0);release(1);}
     /** Accessible desktop shortcut; XR users physically grip the gold holds. */
     public boolean boardTransport(){
@@ -137,7 +132,7 @@ public final class World {
             message=careProgress>=2?"The baby is asleep. Put down the blanket.":"Rocking the baby…";return;}
         float stride=Math.min(.45f,amplitude*2.5f);
         body.mulAdd(facing,stride);body.z=Math.max(-2.35f,Math.min(2.35f,body.z));
-        if(training==3){rocking+=stride;if(rocking>.65f){training=4;message="Use either foot to pick up the practice bottle (Z/X).";}}
+        if(training==3){rocking+=stride;if(rocking>.65f){training=4;message="Use either foot to pick up the practice bottle.";}}
     }
     public Task current(){return tasks[Math.min(taskIndex,tasks.length-1)];}
     /** Each foot independently carries exactly one item. */
@@ -177,12 +172,14 @@ public final class World {
         if(taskIndex>=tasks.length){finished=true;message="The family is warm, fed and safe. Day complete.";}
         else message="Completed. Next: "+current().title;
     }
-    public void tick(float dt){
+    public void tick(float dt){tick(dt,false);}
+    /** XR holds are solved geometrically after the world/vehicle clock advances. */
+    void tick(float dt,boolean xrAnchored){
         float time=Math.min(.09f,Math.max(0,dt));
         // A fixed upper step bound makes constraint behavior reproducible at 72/90 Hz.
-        while(time>0){float step=Math.min(time,1f/120f);integrate(step);time-=step;}
+        while(time>0){float step=Math.min(time,1f/120f);integrate(step,xrAnchored);time-=step;}
     }
-    private void integrate(float dt){
+    private void integrate(float dt,boolean xrAnchored){
         clock+=dt;household.tick(dt);
         float old=rideX,oldRail=monorailX,oldLift=liftY;rideX=55.6f-9.4f*(float)Math.cos(clock*.22f);
         monorailX=75+2.4f*(float)Math.sin(clock*.42f);liftY=CEILING+2.4f*(1-(float)Math.cos(clock*.35f))*.5f;
@@ -198,12 +195,14 @@ public final class World {
         for(int s=0;s<2;s++){Hold h=grip[s];if(h==null)continue;n++;
             if(h.vehicle==1){tx+=rideX-old;if(rideX>63)household.cableCrossed=true;}
             else if(h.vehicle==2)tx+=monorailX-oldRail;else if(h.vehicle==3)ty+=liftY-oldLift;
-            // A fixed anchor minus the physical controller's body-relative offset
-            // yields the desired body position. A backward hand stroke advances the torso.
-            if(pullActive[s])target.add(h.p.x-pulls[s].x,h.p.y-pulls[s].y,h.p.z-pulls[s].z);
-            else target.add(h.p.x,h.p.y-1.40f,h.p.z*.25f);
+            target.add(h.p.x,h.p.y-1.40f,h.p.z*.25f);
         }
         carrierVelocity.setZero();
+        if(n>0&&xrAnchored){
+            carrierVelocity.set(tx/n/dt,ty/n/dt,0);
+            grounded=false;
+            return; // exact XR midpoint solver owns the body, without spring/gravity drift
+        }
         // Curvilinear chart: -Y always points radially to the star.
         velocity.y-=9.81f*dt;
         if(n>0){
